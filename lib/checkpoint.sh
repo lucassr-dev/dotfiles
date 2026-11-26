@@ -41,6 +41,9 @@ checkpoint_save() {
     _sync_globals_to_state
   fi
 
+  # umask no subshell: o arquivo já nasce 600, sem janela em que outro
+  # usuário poderia lê-lo antes do chmod.
+  (umask 077; : > "$CHECKPOINT_FILE")
   {
     echo "# Dotfiles Checkpoint - $(date)"
     echo "CHECKPOINT_STAGE=\"$stage\""
@@ -54,72 +57,34 @@ checkpoint_save() {
       done
     fi
 
-    # Compatibilidade: salvar globals legadas para checkpoint antigos
-    echo "INSTALL_ZSH=${INSTALL_ZSH:-1}"
-    echo "INSTALL_FISH=${INSTALL_FISH:-1}"
-    echo "INSTALL_NUSHELL=${INSTALL_NUSHELL:-0}"
-    echo "INSTALL_OH_MY_ZSH=${INSTALL_OH_MY_ZSH:-0}"
-    echo "INSTALL_STARSHIP=${INSTALL_STARSHIP:-0}"
-    echo "INSTALL_OH_MY_POSH=${INSTALL_OH_MY_POSH:-0}"
-    echo "INSTALL_POWERLEVEL10K=${INSTALL_POWERLEVEL10K:-0}"
-    echo "GIT_CONFIGURE=${GIT_CONFIGURE:-0}"
-
-    # Git multi-conta (necessário para install_git_configuration no resume)
-    if [[ ${GIT_CONFIGURE:-0} -eq 1 ]]; then
-      printf 'GIT_PERSONAL_NAME=%q\n' "${GIT_PERSONAL_NAME:-}"
-      printf 'GIT_PERSONAL_EMAIL=%q\n' "${GIT_PERSONAL_EMAIL:-}"
-      printf 'GIT_PERSONAL_USER=%q\n' "${GIT_PERSONAL_USER:-}"
-      printf 'GIT_PERSONAL_SSH_KEY=%q\n' "${GIT_PERSONAL_SSH_KEY:-}"
-      printf 'GIT_WORK_NAME=%q\n' "${GIT_WORK_NAME:-}"
-      printf 'GIT_WORK_EMAIL=%q\n' "${GIT_WORK_EMAIL:-}"
-      printf 'GIT_WORK_USER=%q\n' "${GIT_WORK_USER:-}"
-      printf 'GIT_WORK_SSH_KEY=%q\n' "${GIT_WORK_SSH_KEY:-}"
-      printf 'DF_GIT_EDITOR=%q\n' "${DF_GIT_EDITOR:-code}"
-      printf 'DF_GIT_PAGER=%q\n' "${DF_GIT_PAGER:-delta}"
-      printf 'DF_GIT_SIGN=%q\n' "${DF_GIT_SIGN:-0}"
-      echo "GIT_PERSONAL_DIRS=(${GIT_PERSONAL_DIRS[*]})"
-      echo "GIT_WORK_DIRS=(${GIT_WORK_DIRS[*]})"
-    fi
-
-    # Flags de cópia de configs
-    echo "COPY_GIT_CONFIG=${COPY_GIT_CONFIG:-0}"
-    echo "COPY_SSH_KEYS=${COPY_SSH_KEYS:-0}"
-    echo "COPY_ZSH_CONFIG=${COPY_ZSH_CONFIG:-0}"
-    echo "COPY_FISH_CONFIG=${COPY_FISH_CONFIG:-0}"
-    echo "COPY_NUSHELL_CONFIG=${COPY_NUSHELL_CONFIG:-0}"
-    echo "COPY_NVIM_CONFIG=${COPY_NVIM_CONFIG:-0}"
-    echo "COPY_VSCODE_SETTINGS=${COPY_VSCODE_SETTINGS:-0}"
-    echo "COPY_TMUX_CONFIG=${COPY_TMUX_CONFIG:-0}"
-    echo "COPY_TERMINAL_CONFIG=${COPY_TERMINAL_CONFIG:-0}"
-    echo "COPY_KITTY_CONFIG=${COPY_KITTY_CONFIG:-0}"
-    echo "COPY_ALACRITTY_CONFIG=${COPY_ALACRITTY_CONFIG:-0}"
-    echo "COPY_WEZTERM_CONFIG=${COPY_WEZTERM_CONFIG:-0}"
-    echo "COPY_MISE_CONFIG=${COPY_MISE_CONFIG:-0}"
-    echo "COPY_STARSHIP_CONFIG=${COPY_STARSHIP_CONFIG:-0}"
-    echo "COPY_LAZYGIT_CONFIG=${COPY_LAZYGIT_CONFIG:-0}"
-    echo "COPY_YAZI_CONFIG=${COPY_YAZI_CONFIG:-0}"
-    echo "COPY_BTOP_CONFIG=${COPY_BTOP_CONFIG:-0}"
-    echo "COPY_BAT_CONFIG=${COPY_BAT_CONFIG:-0}"
-    echo "COPY_DIRENV_CONFIG=${COPY_DIRENV_CONFIG:-0}"
-    echo "COPY_ZED_CONFIG=${COPY_ZED_CONFIG:-0}"
-    echo "COPY_HELIX_CONFIG=${COPY_HELIX_CONFIG:-0}"
-
-    echo "SELECTED_CLI_TOOLS=(${SELECTED_CLI_TOOLS[*]})"
-    echo "SELECTED_IA_TOOLS=(${SELECTED_IA_TOOLS[*]})"
-    echo "SELECTED_TERMINALS=(${SELECTED_TERMINALS[*]})"
-    echo "SELECTED_RUNTIMES=(${SELECTED_RUNTIMES[*]})"
-    echo "SELECTED_NERD_FONTS=(${SELECTED_NERD_FONTS[*]})"
-    echo "SELECTED_IDES=(${SELECTED_IDES[*]})"
-    echo "SELECTED_BROWSERS=(${SELECTED_BROWSERS[*]})"
-    echo "SELECTED_DEV_TOOLS=(${SELECTED_DEV_TOOLS[*]})"
-    echo "SELECTED_DATABASES=(${SELECTED_DATABASES[*]})"
-    echo "SELECTED_PRODUCTIVITY=(${SELECTED_PRODUCTIVITY[*]})"
-    echo "SELECTED_COMMUNICATION=(${SELECTED_COMMUNICATION[*]})"
-    echo "SELECTED_MEDIA=(${SELECTED_MEDIA[*]})"
-    echo "SELECTED_UTILITIES=(${SELECTED_UTILITIES[*]})"
+    # Escolhas do usuário. declare -p serializa escalares e arrays com o
+    # quoting exato: a versão anterior gravava "X=(${arr[*]})", que partia
+    # caminhos com espaço em vários itens e, como o arquivo é carregado com
+    # source, executaria um $(...) presente num caminho. -g porque o load
+    # roda dentro de uma função e declare sem -g criaria variáveis locais.
+    local var
+    for var in $(_checkpoint_persisted_vars); do
+      declare -p "$var" 2>/dev/null | sed -E 's/^declare -([a-zA-Z-]+) /declare -g\1 /; s/^declare -g- /declare -g /'
+    done
   } > "$CHECKPOINT_FILE"
 
   chmod 600 "$CHECKPOINT_FILE" 2>/dev/null || true
+}
+
+# Lista fixa das escolhas que não seguem prefixo + toda COPY_* e SELECTED_*
+# definida: a lista manual anterior esquecia flags novas (COPY_CLAUDE_CONFIG,
+# SELECTED_OMZ_PLUGINS...) e o resume as perdia sem aviso.
+_checkpoint_persisted_vars() {
+  local fixas=(
+    INSTALL_ZSH INSTALL_FISH INSTALL_NUSHELL INSTALL_OH_MY_ZSH INSTALL_STARSHIP
+    INSTALL_OH_MY_POSH INSTALL_POWERLEVEL10K INSTALL_BASE_DEPS GIT_CONFIGURE
+    GIT_PERSONAL_NAME GIT_PERSONAL_EMAIL GIT_PERSONAL_USER GIT_PERSONAL_SSH_KEY
+    GIT_WORK_NAME GIT_WORK_EMAIL GIT_WORK_USER GIT_WORK_SSH_KEY
+    GIT_PERSONAL_DIRS GIT_WORK_DIRS DF_GIT_EDITOR DF_GIT_PAGER DF_GIT_SIGN
+  )
+  printf '%s\n' "${fixas[@]}"
+  compgen -v COPY_ || true
+  compgen -v SELECTED_ || true
 }
 
 checkpoint_load() {

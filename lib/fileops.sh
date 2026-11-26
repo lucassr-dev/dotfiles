@@ -258,7 +258,6 @@ export_dir() {
   local dest="$2"
   [[ -d "$src" ]] || return
   msg "  📤 $src -> $dest"
-  mkdir -p "$dest"
 
   # Copia arquivo a arquivo em vez de `cp -R` para que a barreira de segredo
   # possa recusar itens individuais sem abortar o diretorio inteiro.
@@ -288,12 +287,12 @@ export_file() {
   fi
   _secret_export_allowed "$src" "$dest" || return
   msg "  📤 $src -> $dest"
-  mkdir -p "$(dirname "$dest")"
   if is_truthy "$DRY_RUN"; then
     msg "  🔎 (dry-run) cp $src $dest"
     _show_diff "$src" "$dest"
     return
   fi
+  mkdir -p "$(dirname "$dest")"
   if ! cp "$src" "$dest"; then
     record_failure "optional" "Falha ao exportar arquivo: $src -> $dest"
   fi

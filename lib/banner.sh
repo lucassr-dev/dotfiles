@@ -193,6 +193,7 @@ show_section_header() {
 pause_before_next_section() {
   local message="${1:-Pressione Enter para continuar...}"
   local center="${2:-false}"
+  is_noninteractive && return 0
   echo ""
   if [[ "$center" == "true" ]]; then
     local width

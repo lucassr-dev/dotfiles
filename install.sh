@@ -99,7 +99,6 @@ POST_INSTALL_REPORT_SHOWN=0
 # ═══════════════════════════════════════════════════════════
 cleanup_on_exit() {
   local exit_code=$?
-  rm -f /tmp/dotfiles-install-*.tmp 2>/dev/null || true
   if [[ $exit_code -ne 0 ]] && [[ -f "$HOME/.dotfiles-checkpoint" ]]; then
     echo ""
     echo "⚠️  Instalação interrompida. Execute novamente para retomar."
@@ -142,6 +141,7 @@ show_usage() {
   echo -e "  ${c}--only=${r}A,B          Rodar somente estas etapas"
   echo -e "  ${c}--skip=${r}A,B          Rodar tudo menos estas etapas"
   echo -e "  ${c}--profile=${r}NOME      Instalar sem perguntar nada, usando um perfil"
+  echo -e "  ${c}-y${r}, ${c}--yes${r}           Nao perguntar nada (exige --profile para instalar)"
   echo -e "  ${c}--list-profiles${r}     Listar os perfis disponiveis"
   echo -e "  ${c}--ssh-identity=${r}PATH  Decifrar chaves com identidade age, sem senha"
   echo ""
@@ -149,6 +149,7 @@ show_usage() {
   echo -e "  DRY_RUN=1                    Mesmo que --dry-run"
   echo -e "  CONFIRM_OVERWRITE=1          Mesmo que --confirm-overwrite"
   echo -e "  NO_COLOR=1                   Mesmo que --no-color"
+  echo -e "  NONINTERACTIVE=1             Mesmo que --yes"
   echo -e "  FORCE_UI_MODE=bash           Forcar modo de UI (fzf/gum/bash)"
   echo -e "  REMOTE_SCRIPT_STRICT=0       Permitir hosts fora da allowlist"
   echo -e "  REMOTE_SCRIPT_REQUIRE_CHECKSUM=1  Exigir SHA256 para scripts remotos"
@@ -183,7 +184,8 @@ for arg in "$@"; do
     --verbose) VERBOSE=1 ;;
     --no-color) export NO_COLOR=1 ;;
     --only=*) ETAPAS_ONLY="${arg#--only=}" ;;
-    --profile=*) PERFIL_PEDIDO="${arg#--profile=}" ;;
+    --profile=*) PERFIL_PEDIDO="${arg#--profile=}"; export NONINTERACTIVE=1 ;;
+    -y|--yes|--non-interactive) export NONINTERACTIVE=1 ;;
     --ssh-identity=*) CRYPTO_IDENTIDADE="${arg#--ssh-identity=}" ;;
     --list-profiles) perfil_listar; exit 0 ;;
     --skip=*) ETAPAS_SKIP="${arg#--skip=}" ;;
@@ -199,6 +201,12 @@ done
 if declare -F etapas_validar >/dev/null 2>&1; then
   etapas_validar "$ETAPAS_ONLY" "--only" || exit 1
   etapas_validar "$ETAPAS_SKIP" "--skip" || exit 1
+fi
+
+# --yes sem perfil cairia nos menus ask_* lendo EOF; recusar aqui e mais claro.
+if is_truthy "${NONINTERACTIVE:-0}" && [[ -z "$PERFIL_PEDIDO" ]] && [[ "${MODE:-install}" == "install" || "${MODE:-install}" == "sync" ]]; then
+  echo "  ❌ --yes/NONINTERACTIVE precisa de --profile=NOME para saber o que instalar (veja --list-profiles)" >&2
+  exit 1
 fi
 
 # Identidade errada so apareceria na hora de decifrar, no meio da instalacao,
@@ -834,8 +842,9 @@ confirm_action() {
   echo ""
   echo -e "  ${UI_BOLD}${UI_BLUE}Enter${UI_RESET} para $prompt  │  ${UI_BOLD}${UI_YELLOW}P${UI_RESET} para pular"
   echo ""
+  is_noninteractive && return 1
   local choice
-  read -r -p "  → " choice
+  read -r -p "  → " choice || return 1
   case "${choice,,}" in
     p|pular|skip) return 1 ;;
     *) return 0 ;;
@@ -965,18 +974,20 @@ print_final_summary() {
   exit "$exit_code"
 }
 
+# Define TARGET_OS e ARCH direto nas globais: chamado em $(...) o ARCH
+# calculado aqui se perdia no subshell.
 detect_os() {
   case "${OSTYPE:-}" in
     linux*)
       if grep -qiE '(microsoft|wsl)' /proc/version 2>/dev/null; then
-        echo "wsl2"
+        TARGET_OS="wsl2"
       else
-        echo "linux"
+        TARGET_OS="linux"
       fi
       ;;
-    darwin*) echo "macos" ;;
-    msys*|cygwin*|win32*) echo "windows" ;;
-    *) echo "linux" ;;
+    darwin*) TARGET_OS="macos" ;;
+    msys*|cygwin*|win32*) TARGET_OS="windows" ;;
+    *) TARGET_OS="linux" ;;
   esac
 
   # Detectar arquitetura
@@ -1721,7 +1732,6 @@ _run_copy_op() {
     fi
   fi
 
-  mkdir -p "$(dirname "$dest")"
   case "$type" in
     file) copy_file "$src_full" "$dest" ;;
     dir)  copy_dir "$src_full" "$dest" ;;
@@ -1915,7 +1925,12 @@ _postprocess_alacritty_for_macos() {
   [[ "${TARGET_OS:-linux}" != "macos" ]] && return 0
   local conf="$HOME/.config/alacritty/alacritty.toml"
   [[ -f "$conf" ]] || return 0
-  sed -i'' 's/command = "xdg-open"/command = "open"/' "$conf" 2>/dev/null || true
+  # -i.bak funciona no sed BSD e no GNU; -i'' no BSD tomaria o script como sufixo.
+  if sed -i.bak 's/command = "xdg-open"/command = "open"/' "$conf"; then
+    rm -f "$conf.bak"
+  else
+    warn "Não ajustou o comando de links do Alacritty para 'open' em $conf"
+  fi
 }
 
 # Claude Code: CLAUDE.md/RTK.md/skills copiam direto (cp -R aditivo, nao mexe
@@ -2017,7 +2032,7 @@ main() {
     exit 1
   fi
 
-  TARGET_OS="$(detect_os)"
+  detect_os
 
   # Simulacao nao suja o $HOME: em DRY_RUN o log vai para o diretorio temporario
   # do sistema. Sem isso, cada `DRY_RUN=1 bash install.sh` deixava um
@@ -2042,7 +2057,7 @@ main() {
 
   if [[ "$MODE" == "export" ]]; then
     export_configs
-    exit 0
+    exit $?
   fi
 
   if [[ "$MODE" == "sync" ]]; then
@@ -2055,7 +2070,9 @@ main() {
   fi
 
   if [[ "$MODE" == "install" || "$MODE" == "sync" ]]; then
-    if checkpoint_exists && [[ "$RESUME_MODE" -ne 1 ]]; then
+    if checkpoint_exists && [[ "$RESUME_MODE" -ne 1 ]] && is_noninteractive; then
+      msg "  ℹ️  Checkpoint de instalação anterior ignorado (modo não-interativo): $CHECKPOINT_FILE"
+    elif checkpoint_exists && [[ "$RESUME_MODE" -ne 1 ]]; then
       echo ""
       echo "╭──────────────────────────────────────────────────────────╮"
       echo "│  🔄 Checkpoint encontrado de instalação anterior         │"

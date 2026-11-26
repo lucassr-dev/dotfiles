@@ -73,3 +73,33 @@ teardown() {
   checkpoint_clear
   ! checkpoint_exists
 }
+
+@test "checkpoint preserva item de array com espaço e não executa \$(...) no load" {
+  local marker="$TMP_HOME/pwned"
+  GIT_PERSONAL_DIRS=("$TMP_HOME/Área de Trabalho" "\$(touch $marker)")
+  checkpoint_save "test-stage"
+  GIT_PERSONAL_DIRS=()
+  checkpoint_load
+  [ "${#GIT_PERSONAL_DIRS[@]}" -eq 2 ]
+  [ "${GIT_PERSONAL_DIRS[0]}" = "$TMP_HOME/Área de Trabalho" ]
+  [ ! -e "$marker" ]
+}
+
+@test "checkpoint persiste COPY_* e SELECTED_* fora da lista antiga" {
+  COPY_CLAUDE_CONFIG=1
+  declare -ga SELECTED_OMZ_PLUGINS=(git fzf-tab)
+  checkpoint_save "test-stage"
+  unset COPY_CLAUDE_CONFIG SELECTED_OMZ_PLUGINS
+  checkpoint_load
+  [ "$COPY_CLAUDE_CONFIG" = "1" ]
+  [ "${SELECTED_OMZ_PLUGINS[1]}" = "fzf-tab" ]
+}
+
+@test "checkpoint_load dentro de função cria variáveis globais" {
+  INSTALL_ZSH=1
+  checkpoint_save "test-stage"
+  unset INSTALL_ZSH
+  _carregar() { checkpoint_load; }
+  _carregar
+  [ "$INSTALL_ZSH" = "1" ]
+}

@@ -152,3 +152,28 @@ EOF
   '
   [ "$status" -eq 0 ]
 }
+
+@test "install_with_priority em DRY_RUN nao chama nenhum instalador" {
+  run bash -c '
+    source "'"$REPO_ROOT"'/lib/core.sh"
+    source "'"$REPO_ROOT"'/lib/install_priority.sh"
+
+    msg() { :; }
+    warn() { :; }
+    record_failure() { :; }
+
+    declare -A APP_SOURCES
+    APP_SOURCES[testapp]="winget:Pkg.Test,choco:testapp"
+    _CATALOG_LOADED=1
+    TARGET_OS="windows"
+    INSTALL_PRIORITY_WINDOWS="winget,choco"
+    DRY_RUN=1
+
+    is_app_installed() { return 1; }
+    _install_via_winget() { exit 40; }
+    _install_via_choco() { exit 41; }
+
+    install_with_priority testapp testapp optional || exit 30
+  '
+  [ "$status" -eq 0 ]
+}

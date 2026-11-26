@@ -20,8 +20,12 @@ export_brewfile() {
   local brewfile="$CONFIG_MACOS/Brewfile"
   msg "  🍺 Exportando Brewfile..."
 
+  if is_truthy "${DRY_RUN:-0}"; then
+    msg "  🔎 (dry-run) brew bundle dump --file=$brewfile"
+    return
+  fi
   mkdir -p "$(dirname "$brewfile")"
-  brew bundle dump --describe --force --file="$brewfile" 2>/dev/null || warn "Falha ao exportar Brewfile"
+  brew bundle dump --describe --force --file="$brewfile" 2>/dev/null || record_failure "optional" "Falha ao exportar Brewfile"
 }
 
 
@@ -99,7 +103,6 @@ export_configs() {
   fi
 
   if [[ -f "$HOME/.config/bat/config" ]]; then
-    mkdir -p "$CONFIG_SHARED/bat"
     export_file "$HOME/.config/bat/config" "$CONFIG_SHARED/bat/config"
   fi
 
@@ -120,7 +123,6 @@ export_configs() {
   fi
 
   if [[ -f "$HOME/.npmrc" ]]; then
-    mkdir -p "$CONFIG_SHARED/npm"
     export_file "$HOME/.npmrc" "$CONFIG_SHARED/npm/.npmrc"
   fi
 
@@ -130,42 +132,34 @@ export_configs() {
     windows) pnpm_rc="$(win_env_path LOCALAPPDATA "$HOME/AppData/Local")/pnpm/config/rc" ;;
   esac
   if [[ -f "$pnpm_rc" ]]; then
-    mkdir -p "$CONFIG_SHARED/pnpm"
     export_file "$pnpm_rc" "$CONFIG_SHARED/pnpm/.pnpmrc"
   fi
 
   if [[ -f "$HOME/.yarnrc" ]]; then
-    mkdir -p "$CONFIG_SHARED/yarn"
     export_file "$HOME/.yarnrc" "$CONFIG_SHARED/yarn/.yarnrc"
   fi
 
   if [[ -f "$HOME/.config/pip/pip.conf" ]]; then
-    mkdir -p "$CONFIG_SHARED/pip"
     export_file "$HOME/.config/pip/pip.conf" "$CONFIG_SHARED/pip/pip.conf"
   fi
 
   if [[ -f "$HOME/.cargo/config.toml" ]]; then
-    mkdir -p "$CONFIG_SHARED/cargo"
     export_file "$HOME/.cargo/config.toml" "$CONFIG_SHARED/cargo/config.toml"
   fi
 
   if [[ -f "$HOME/.config/zed/settings.json" ]]; then
-    mkdir -p "$CONFIG_SHARED/zed"
     export_file "$HOME/.config/zed/settings.json" "$CONFIG_SHARED/zed/settings.json"
   fi
 
   if [[ -f "$HOME/.config/helix/config.toml" ]]; then
-    mkdir -p "$CONFIG_SHARED/helix"
     export_file "$HOME/.config/helix/config.toml" "$CONFIG_SHARED/helix/config.toml"
   fi
 
   if [[ -f "$HOME/.aider.conf.yml" ]]; then
-    mkdir -p "$CONFIG_SHARED/aider"
     export_file "$HOME/.aider.conf.yml" "$CONFIG_SHARED/aider/.aider.conf.yml"
   fi
 
   if [[ -f "$HOME/.claude/CLAUDE.md" ]]; then
-    mkdir -p "$CONFIG_SHARED/claude"
     export_file "$HOME/.claude/CLAUDE.md" "$CONFIG_SHARED/claude/CLAUDE.md"
     [[ -f "$HOME/.claude/RTK.md" ]] && export_file "$HOME/.claude/RTK.md" "$CONFIG_SHARED/claude/RTK.md"
     if [[ -d "$CONFIG_SHARED/claude/skills" ]]; then
@@ -181,12 +175,10 @@ export_configs() {
   fi
 
   if [[ -f "$HOME/.docker/config.json" ]]; then
-    mkdir -p "$CONFIG_SHARED/docker"
     export_file "$HOME/.docker/config.json" "$CONFIG_SHARED/docker/config.json"
   fi
 
   if [[ -f "$HOME/.config/direnv/direnvrc" ]]; then
-    mkdir -p "$CONFIG_SHARED/direnv"
     export_file "$HOME/.config/direnv/direnvrc" "$CONFIG_SHARED/direnv/.direnvrc"
   fi
 
@@ -212,6 +204,11 @@ export_configs() {
   esac
 
   msg ""
+  local falhas=$(( ${#CRITICAL_ERRORS[@]} + ${#OPTIONAL_ERRORS[@]} ))
+  if (( falhas > 0 )); then
+    warn "Export terminou com $falhas falha(s); veja as mensagens acima"
+    return 1
+  fi
   msg "✅ Configs exportadas com sucesso para: $SCRIPT_DIR"
   msg "💡 Execute 'git status' para ver as mudanças"
 }

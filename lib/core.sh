@@ -109,6 +109,11 @@ is_truthy() {
   esac
 }
 
+# --profile, --yes ou stdin fora de um TTY (CI, pipe): ninguém para responder.
+is_noninteractive() {
+  is_truthy "${NONINTERACTIVE:-0}" || [[ ! -t 0 ]]
+}
+
 record_failure() {
   local level="$1"
   local message="$2"

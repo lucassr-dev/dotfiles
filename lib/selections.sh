@@ -1025,6 +1025,9 @@ review_selections() {
         sleep 1
         ;;
     esac
+    # Escolha nova (ex.: neovim em IDEs) liga a config correspondente, como
+    # no fluxo inicial; sem isto o app vinha instalado sem a config do repo.
+    [[ "$choice" =~ ^[1-8]$ ]] && _auto_enable_configs
   done
 }
 

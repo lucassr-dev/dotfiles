@@ -46,7 +46,7 @@ doctor_checar_ambiente() {
 
   local os="${TARGET_OS:-}"
   if [[ -z "$os" ]] && declare -F detect_os >/dev/null 2>&1; then
-    detect_os >/dev/null 2>&1
+    detect_os
     os="${TARGET_OS:-}"
   fi
   if [[ -n "$os" ]]; then

@@ -209,6 +209,10 @@ install_selected_ia_tools() {
         ;;
       codex)
         msg "▶ Codex CLI"
+        if is_truthy "${DRY_RUN:-0}"; then
+          msg "  🔎 (dry-run) instalaria Codex CLI via Homebrew/npm"
+          continue
+        fi
         case "$TARGET_OS" in
           macos)
             if has_cmd brew; then
@@ -492,7 +496,9 @@ install_selected_ia_tools() {
         ;;
       promptfoo)
         msg "▶ Promptfoo (LLM eval framework)"
-        if has_cmd npm; then
+        if is_truthy "${DRY_RUN:-0}"; then
+          msg "  🔎 (dry-run) instalaria promptfoo via npm"
+        elif has_cmd npm; then
           msg "  📦 Instalando promptfoo via npm..."
           if npm i -g promptfoo; then
             INSTALLED_MISC+=("promptfoo: npm")
@@ -544,16 +550,7 @@ install_selected_ia_tools() {
             fi
             ;;
           windows)
-            if has_cmd winget; then
-              msg "  📦 Instalando Ollama via winget..."
-              if winget install -e --id Ollama.Ollama --accept-package-agreements --accept-source-agreements; then
-                INSTALLED_MISC+=("ollama: winget")
-              else
-                record_failure "optional" "Falha ao instalar Ollama via winget"
-              fi
-            else
-              warn "Ollama: winget não disponível. Instale manualmente de https://ollama.com"
-            fi
+            winget_install "Ollama.Ollama" "Ollama" optional
             ;;
         esac
         ;;

@@ -126,6 +126,8 @@ step_begin() {
   local detail="${2:-}"
   ((INSTALL_STEP++))
   STEP_BEGIN_TIME=$SECONDS
+  STEP_CRITICAL_BASE=$(_step_count_array CRITICAL_ERRORS)
+  STEP_OPTIONAL_BASE=$(_step_count_array OPTIONAL_ERRORS)
 
   local box_w
   box_w=$(ui_width "$UI_WIDTH_MAX_BOX")
@@ -185,8 +187,28 @@ step_begin() {
   fi
 }
 
+# set -u derruba ${#X[@]} de array que não existe (testes carregam só a ui).
+_step_count_array() {
+  if declare -p "$1" >/dev/null 2>&1; then
+    local -n _arr="$1"
+    echo "${#_arr[@]}"
+  else
+    echo 0
+  fi
+}
+
+# Sem status explícito, o resultado vem do que a etapa registrou com
+# record_failure: antes toda etapa dizia "Concluido", mesmo com erro.
 step_end() {
-  local status="${1:-success}"
+  local status="${1:-}"
+  if [[ -z "$status" ]]; then
+    status=success
+    if (( $(_step_count_array CRITICAL_ERRORS) > ${STEP_CRITICAL_BASE:-0} )); then
+      status=error
+    elif (( $(_step_count_array OPTIONAL_ERRORS) > ${STEP_OPTIONAL_BASE:-0} )); then
+      status=warning
+    fi
+  fi
   local box_w
   box_w=$(ui_width "$UI_WIDTH_MAX_BOX")
 
@@ -549,6 +571,14 @@ ui_confirm() {
   local question="$1"
   local default="${2:-y}"
 
+  # Sem ninguém para responder vale "não": as perguntas daqui (chsh, terminal
+  # padrão, copiar chaves) mexem no sistema e não devem acontecer por omissão.
+  if is_noninteractive; then
+    printf "  %s %b
+" "$question" "(não-interativo: não)"
+    return 1
+  fi
+
   local prompt
   if [[ "$default" == "y" ]]; then
     prompt="[${UI_GREEN}S${UI_RESET}/n]"
@@ -562,7 +592,7 @@ ui_confirm() {
 
   local answer
   printf "  %s %b " "$question" "$prompt"
-  read -r answer
+  read -r answer || return 1
   answer="${answer:-$default}"
 
   case "$answer" in

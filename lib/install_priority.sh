@@ -870,6 +870,13 @@ install_with_priority() {
   local priority
   priority="$(get_install_priority "$app")"
 
+  # Gate único para todos os _install_via_*: no Linux o run_with_sudo já
+  # barrava, mas winget/scoop/choco/brew/cargo instalavam de verdade em DRY_RUN.
+  if is_truthy "${DRY_RUN:-0}"; then
+    msg "  🔎 (dry-run) instalaria $app (ordem: $priority)"
+    return 0
+  fi
+
   IFS=',' read -ra priority_list <<< "$priority"
 
   for method in "${priority_list[@]}"; do
