@@ -228,6 +228,7 @@ install_php_windows() {
 apply_windows_configs() {
   [[ -d "$CONFIG_WINDOWS" ]] || return
   msg "▶ Copiando configs Windows"
+  copy_file "$CONFIG_WINDOWS/.wslconfig" "${USERPROFILE:-$HOME}/.wslconfig"
   if [[ ${COPY_TERMINAL_CONFIG:-0} -eq 1 ]]; then
     copy_windows_terminal_settings
     copy_windows_powershell_profiles
@@ -291,6 +292,11 @@ export_windows_configs_back() {
   local ps_profile="${USERPROFILE:-$HOME}/Documents/PowerShell/Microsoft.PowerShell_profile.ps1"
   if [[ -f "$ps_profile" ]]; then
     export_file "$ps_profile" "$CONFIG_WINDOWS/powershell/profile.ps1"
+  fi
+
+  local wslconfig="${USERPROFILE:-$HOME}/.wslconfig"
+  if [[ -f "$wslconfig" ]]; then
+    export_file "$wslconfig" "$CONFIG_WINDOWS/.wslconfig"
   fi
 }
 
