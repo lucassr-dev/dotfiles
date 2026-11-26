@@ -76,6 +76,8 @@ _git_load_static_defaults() {
 # Remove caracteres perigosos que poderiam injetar diretivas git config
 # O ~ fica sem expandir: o git o expande sozinho nos 3 sistemas. Expandir no
 # Git Bash gravava /c/Users/..., formato que o git.exe nativo nunca casa.
+# SC2088 avisa justamente do ~ literal entre aspas, que aqui e o objetivo.
+# shellcheck disable=SC2088
 _sanitize_gitdir() {
   local dir="$1"
   [[ "$dir" == "$HOME" ]] && dir="~"
