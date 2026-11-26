@@ -537,7 +537,7 @@ SCRIPT
   _run_env '
     source "'"$REPO_ROOT"'/lib/core.sh"
     source "'"$REPO_ROOT"'/lib/os_windows.sh"
-    eval "$(sed -n "/^install_prerequisites() {/,/^}/p" "'"$REPO_ROOT"'/install.sh")"
+    eval "$(sed -n "/^install_prerequisites() {/,/^}/p" "'"$REPO_ROOT"'/lib/install_steps.sh")"
     CRITICAL_ERRORS=(); OPTIONAL_ERRORS=(); FAIL_FAST=0
     INSTALLED_MISC=()
     TARGET_OS="windows"
@@ -559,7 +559,7 @@ SCRIPT
   _run_env '
     source "'"$REPO_ROOT"'/lib/core.sh"
     source "'"$REPO_ROOT"'/lib/os_macos.sh"
-    eval "$(sed -n "/^install_prerequisites() {/,/^}/p" "'"$REPO_ROOT"'/install.sh")"
+    eval "$(sed -n "/^install_prerequisites() {/,/^}/p" "'"$REPO_ROOT"'/lib/install_steps.sh")"
     CRITICAL_ERRORS=(); OPTIONAL_ERRORS=(); FAIL_FAST=0
     INSTALLED_MISC=()
     TARGET_OS="macos"

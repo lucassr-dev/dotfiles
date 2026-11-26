@@ -4,8 +4,16 @@
 
 ```text
 config/
-├── install.sh                 Orquestrador principal (~2800 linhas)
-├── lib/                       22 modulos de biblioteca
+├── install.sh                 Orquestrador: globais, parsing de argumentos e main (~520 linhas)
+├── lib/                       41 modulos de biblioteca (os do install.sh abaixo)
+│   ├── cli.sh                 --help e --version
+│   ├── pkg_helpers.sh         snap/flatpak e is_app_installed
+│   ├── preserve_path.sh       Preserva PATH e configs que o usuario ja tinha (zsh/fish)
+│   ├── review_helpers.sh      Resumo das selecoes, _auto_enable_configs, resumo final
+│   ├── system.sh              detect_os/ARCH e instaladores Linux avulsos
+│   ├── remote.sh              Scripts remotos: allowlist, checksum, download_and_run_script
+│   ├── install_steps.sh       Pre-requisitos, shells, apps GUI, padroes pos-instalacao
+│   ├── apply_configs.sh       _build_shared_copy_ops e apply_shared_configs
 │   ├── state.sh               Estado centralizado (_STATE associative array)
 │   ├── colors.sh              Design tokens Catppuccin Mocha (26 cores)
 │   ├── utils.sh               Text utilities (_strip_ansi, _visible_len, _wrap_text)
@@ -201,19 +209,19 @@ Layout sem bordas laterais — dividers horizontais (`── TITULO ────
 
 1. Criar diretorio em `shared/myapp/` com os arquivos de config
 2. Adicionar `COPY_MYAPP_CONFIG=0` nas globals do `install.sh` (linha ~40-68)
-3. Adicionar guard em `_auto_enable_configs()` (install.sh):
+3. Adicionar guard em `_auto_enable_configs()` (`lib/review_helpers.sh`):
    ```bash
    myapp) [[ -f "$CONFIG_SHARED/myapp/config" ]] && COPY_MYAPP_CONFIG=1 ;;
    ```
 4. Adicionar entrada em `_toggle_configs()` para toggle no RESUMO FINAL
-5. Adicionar logica de copia em `apply_shared_configs()` (install.sh)
-6. Adicionar logica de export em `export_configs()` (install.sh)
+5. Adicionar a entrada em `_build_shared_copy_ops()` (`lib/apply_configs.sh`); se o caminho mudar por SO, em `config_path_os()` (`lib/core.sh`)
+6. Adicionar o par em `export_configs()` (`lib/export.sh`) e em `data/config_map.sh` (doctor e diff)
 
 ### Como Adicionar um Novo Package Manager
 
 1. Criar `_install_via_newpm()` em `lib/install_priority.sh`
 2. Adicionar ao `case` em `install_with_priority()`
-3. Adicionar deteccao em `is_app_installed()` (install.sh)
+3. Adicionar deteccao em `is_app_installed()` (`lib/pkg_helpers.sh`)
 
 ## Referencias de Design
 

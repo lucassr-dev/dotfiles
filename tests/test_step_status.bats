@@ -39,7 +39,7 @@ _etapa() {
 }
 
 @test "detect_os define TARGET_OS e ARCH sem subshell" {
-  eval "$(awk '/^detect_os\(\) \{/{d=1} d{print} d && /^\}/{exit}' "$BATS_TEST_DIRNAME/../install.sh")"
+  source "$BATS_TEST_DIRNAME/../lib/system.sh"
   state_set() { :; }
   TARGET_OS="" ARCH=""
   detect_os

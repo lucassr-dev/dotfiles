@@ -1,12 +1,12 @@
 #!/usr/bin/env bats
 #
-# Destinos de config por OS em _build_shared_copy_ops (install.sh). O install.sh
-# chama main incondicionalmente, entao a funcao e extraida com awk.
+# Destinos de config por OS em _build_shared_copy_ops (lib/apply_configs.sh,
+# que so define funcoes e pode ser carregado direto).
 
 setup() {
   REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   source "$REPO_ROOT/lib/core.sh"
-  eval "$(awk '/^_build_shared_copy_ops\(\) \{/{d=1} d{print} d && /^\}/{exit}' "$REPO_ROOT/install.sh")"
+  source "$REPO_ROOT/lib/apply_configs.sh"
   win_env_path() { printf '%s\n' "${2:-}"; }
   HOME="/home/teste"
 }
