@@ -97,7 +97,7 @@ DRY_RUN=1 bash install.sh # dry-run: simula sem instalar
 3. Dependencias base (git, curl, fzf, gum)
 4. Selecoes interativas:
    ├── Shells (Zsh, Fish, Nushell)
-   ├── Temas (OMZ+P10k, Starship, OMP) + presets/plugins
+   ├── Temas (Starship, P10k, OMP) + presets; plugins do zsh via antidote
    ├── Nerd Fonts (recomendadas / manual / todas)
    ├── Terminais (Ghostty, Kitty, Alacritty, WezTerm)
    ├── CLI Tools (19 ferramentas)

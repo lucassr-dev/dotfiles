@@ -184,9 +184,6 @@ ensure_uv() {
     if has_cmd fish && [[ -d "$HOME/.config/fish/completions" ]]; then
       uv generate-shell-completion fish > "$HOME/.config/fish/completions/uv.fish" 2>/dev/null
     fi
-    if has_cmd zsh && [[ -d "$HOME/.oh-my-zsh/completions" ]]; then
-      uv generate-shell-completion zsh > "$HOME/.oh-my-zsh/completions/_uv" 2>/dev/null
-    fi
 
     return 0
   else

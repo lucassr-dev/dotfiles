@@ -366,7 +366,7 @@ main() {
     ask_shells
     ask_nerd_fonts
     ask_themes
-    [[ $INSTALL_OH_MY_ZSH -eq 1 ]] && ask_oh_my_zsh_plugins
+    [[ $INSTALL_ZSH -eq 1 ]] && ask_zsh_plugins
     [[ $INSTALL_STARSHIP -eq 1 ]] && ask_starship_preset
     [[ $INSTALL_OH_MY_POSH -eq 1 ]] && ask_oh_my_posh_theme
     [[ $INSTALL_FISH -eq 1 ]] && ask_fish_plugins
@@ -395,7 +395,11 @@ main() {
   fi
 
   clear_screen
-  exec > >(tee -a "$INSTALL_LOG") 2>&1
+  # 600 porque o log guarda caminhos e saída de instaladores desta conta; o
+  # sed tira as cores, que no arquivo só atrapalham grep/less.
+  (umask 077; : >> "$INSTALL_LOG")
+  local _sem_cor=$'s/\033\\[[0-9;?]*[A-Za-z]//g'
+  exec > >(tee >(sed -E "$_sem_cor" >> "$INSTALL_LOG")) 2>&1
   step_init "$(etapas_ativas_total)"
 
   # Instalacao recortada tem que se anunciar como recortada. Sem esta linha a
@@ -416,18 +420,21 @@ main() {
     step_begin "Shells" "${_shell_desc:+${_shell_desc% }}"
     install_selected_shells
     step_end
+    etapa_concluida shells
   fi
 
   if etapa_ativa cli; then
     step_begin "Ferramentas CLI" "${#SELECTED_CLI_TOOLS[@]} ferramentas selecionadas"
     install_selected_cli_tools
     step_end
+    etapa_concluida cli
   fi
 
   if etapa_ativa gui; then
     step_begin "Apps GUI"
     install_selected_gui_apps
     step_end
+    etapa_concluida gui
   fi
 
   # Antes de IA, VS Code e configs: Codex/npx e o merge do settings.json do
@@ -436,30 +443,35 @@ main() {
     step_begin "Runtimes" "${#SELECTED_RUNTIMES[@]} runtimes selecionados"
     install_selected_runtimes
     step_end
+    etapa_concluida runtimes
   fi
 
   if etapa_ativa ia; then
     step_begin "Ferramentas IA" "${#SELECTED_IA_TOOLS[@]} ferramentas selecionadas"
     install_selected_ia_tools
     step_end
+    etapa_concluida ia
   fi
 
   if etapa_ativa vscode; then
     step_begin "Extensões VS Code"
     install_vscode_extensions
     step_end
+    etapa_concluida vscode
   fi
 
   if etapa_ativa configs; then
     step_begin "Configs Compartilhados"
     apply_shared_configs
     step_end
+    etapa_concluida configs
   fi
 
   if etapa_ativa git; then
     step_begin "Git" "${GIT_CONFIGURE:+configuracao interativa}"
     install_git_configuration
     step_end
+    etapa_concluida git
   fi
 
   if etapa_ativa plataforma; then
@@ -470,30 +482,35 @@ main() {
       windows) apply_windows_configs ;;
     esac
     step_end
+    etapa_concluida plataforma
   fi
 
   if etapa_ativa editores; then
     step_begin "Editores"
     install_selected_editors
     step_end
+    etapa_concluida editores
   fi
 
   if etapa_ativa fontes; then
     step_begin "Fontes Nerd" "${#SELECTED_NERD_FONTS[@]} fontes selecionadas"
     install_nerd_fonts
     step_end
+    etapa_concluida fontes
   fi
 
   if etapa_ativa temas; then
     step_begin "Temas"
     install_selected_themes
     step_end
+    etapa_concluida temas
   fi
 
   if etapa_ativa padroes; then
     step_begin "Padrões do Sistema" "shell e terminal"
     apply_post_install_defaults
     step_end
+    etapa_concluida padroes
   fi
 
   clear_screen

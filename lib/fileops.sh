@@ -11,6 +11,12 @@ _show_diff() {
   local src="$1"
   local dest="$2"
   [[ -f "$dest" ]] || { msg "  (arquivo novo)"; return; }
+  # O diff vai para a tela e para o log: token de .npmrc/.docker/config.json
+  # sairia em texto puro.
+  if _looks_like_secret "$src" || _looks_like_secret "$dest"; then
+    msg "  (conteúdo omitido: parece ter credencial)"
+    return
+  fi
   if has_cmd diff; then
     local output
     output=$(diff -u "$dest" "$src" 2>/dev/null | head -n 30) || true

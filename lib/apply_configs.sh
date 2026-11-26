@@ -204,10 +204,10 @@ _apply_zsh_config() {
     append_preserved_config "$HOME/.zshrc" "$preserved"
   fi
 
-  if [[ -d "$HOME/.oh-my-zsh/custom/themes/powerlevel10k" || -d "$HOME/.oh-my-zsh/themes/powerlevel10k" ]]; then
+  # Esta etapa roda antes da de temas, que instala o P10k: olhar só se a pasta
+  # existe deixaria a máquina nova sem o .p10k.zsh.
+  if [[ ${INSTALL_POWERLEVEL10K:-0} -eq 1 || -d "${XDG_DATA_HOME:-$HOME/.local/share}/powerlevel10k" ]]; then
     copy_file "$CONFIG_SHARED/zsh/.p10k.zsh" "$HOME/.p10k.zsh"
-  else
-    msg "  ⚠️ Powerlevel10k não encontrado em ~/.oh-my-zsh, pulando .p10k.zsh."
   fi
 }
 
@@ -263,17 +263,28 @@ _apply_git_config() {
   [[ -f "$git_work" ]] && copy_file "$git_work" "$HOME/.gitconfig-work"
 }
 
-# Pós-processamento: alacritty usa `open` no macOS (xdg-open é Linux)
-_postprocess_alacritty_for_macos() {
+# Pós-processamento: o hint de links do repo chama xdg-open, que só existe no
+# Linux. macOS abre com `open`; Windows com `cmd /c start ""`.
+_postprocess_alacritty_opener() {
   [[ ${COPY_ALACRITTY_CONFIG:-0} -ne 1 ]] && return 0
-  [[ "${TARGET_OS:-linux}" != "macos" ]] && return 0
-  local conf="$HOME/.config/alacritty/alacritty.toml"
+  local abrir
+  case "${TARGET_OS:-linux}" in
+    macos)   abrir='command = "open"' ;;
+    windows) abrir='command = { program = "cmd", args = ["/c", "start", ""] }' ;;
+    *)       return 0 ;;
+  esac
+  local conf
+  conf="$(config_path_os "$HOME/.config/alacritty/alacritty.toml")"
   [[ -f "$conf" ]] || return 0
+  if is_truthy "${DRY_RUN:-0}"; then
+    msg "  🔎 (dry-run) ajustaria o comando de links do Alacritty em $conf"
+    return 0
+  fi
   # -i.bak funciona no sed BSD e no GNU; -i'' no BSD tomaria o script como sufixo.
-  if sed -i.bak 's/command = "xdg-open"/command = "open"/' "$conf"; then
+  if sed -i.bak "s|^command = \"xdg-open\"|$abrir|" "$conf"; then
     rm -f "$conf.bak"
   else
-    warn "Não ajustou o comando de links do Alacritty para 'open' em $conf"
+    warn "Não ajustou o comando de links do Alacritty em $conf"
   fi
 }
 
@@ -351,7 +362,7 @@ apply_shared_configs() {
     IFS='|' read -r flag type src_rel dest src_check <<< "$op"
     _run_copy_op "$flag" "$type" "$src_rel" "$dest" "$src_check"
   done
-  _postprocess_alacritty_for_macos
+  _postprocess_alacritty_opener
 
   # VS Code: função dedicada (resolve path por OS)
   if [[ ${COPY_VSCODE_SETTINGS:-0} -eq 1 ]]; then

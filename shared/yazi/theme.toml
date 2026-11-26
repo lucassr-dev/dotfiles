@@ -85,7 +85,7 @@ permissions_w = { fg = "#f38ba8" } # Red
 permissions_x = { fg = "#89dceb" } # Sky
 permissions_s = { fg = "#6c7086" } # Overlay0
 
-[select]
+[pick]
 border = { fg = "#89b4fa" } # Blue
 active = { fg = "#f5c2e7" } # Pink
 inactive = { fg = "#cdd6f4" } # Text
@@ -195,52 +195,55 @@ rules = [
   { name = "build/", fg = "#585b70" }, # Surface2
 ]
 
-[icons]
-"Desktop/"     = ""
-"Documents/"   = ""
-"Downloads/"   = ""
-"Pictures/"    = ""
-"Music/"       = ""
-"Movies/"      = ""
-"Videos/"      = ""
-"Public/"      = ""
-"Library/"     = ""
-"Development/" = ""
-
-".git/"        = ""
-".github/"     = ""
-"node_modules/" = ""
-
-"*.gitignore"  = ""
-"*.gitattributes" = ""
-"*.dockerignore" = ""
-"*.editorconfig" = ""
-
-# Web Dev
-"package.json" = ""
-"package-lock.json" = ""
-"pnpm-lock.yaml" = ""
-"yarn.lock"    = ""
-"tsconfig.json" = ""
-"vite.config.*" = "󰉁"
-"next.config.*" = "󰈙"
-"tailwind.config.*" = "󱏿"
-
-# Files
-"*.js"         = ""
-"*.ts"         = ""
-"*.jsx"        = ""
-"*.tsx"        = ""
-"*.json"       = ""
-"*.html"       = ""
-"*.css"        = ""
-"*.scss"       = ""
-"*.md"         = ""
-"*.py"         = ""
-"*.rs"         = ""
-"*.go"         = ""
-"*.sh"         = ""
-"*.yaml"       = ""
-"*.yml"        = ""
-"*.toml"       = ""
-"*.lock"       = ""
+[icon]
+# prepend_*: estes vêm antes dos ícones do preset, que continuam valendo.
+prepend_dirs = [
+  { name = "Desktop", text = "" },
+  { name = "Documents", text = "" },
+  { name = "Downloads", text = "" },
+  { name = "Pictures", text = "" },
+  { name = "Music", text = "" },
+  { name = "Movies", text = "" },
+  { name = "Videos", text = "" },
+  { name = "Public", text = "" },
+  { name = "Library", text = "" },
+  { name = "Development", text = "" },
+  { name = ".git", text = "" },
+  { name = ".github", text = "" },
+  { name = "node_modules", text = "" },
+]
+prepend_files = [
+  { name = ".gitignore", text = "" },
+  { name = ".gitattributes", text = "" },
+  { name = ".dockerignore", text = "" },
+  { name = ".editorconfig", text = "" },
+  { name = "package.json", text = "" },
+  { name = "package-lock.json", text = "" },
+  { name = "pnpm-lock.yaml", text = "" },
+  { name = "yarn.lock", text = "" },
+  { name = "tsconfig.json", text = "" },
+]
+prepend_exts = [
+  { name = "js", text = "" },
+  { name = "ts", text = "" },
+  { name = "jsx", text = "" },
+  { name = "tsx", text = "" },
+  { name = "json", text = "" },
+  { name = "html", text = "" },
+  { name = "css", text = "" },
+  { name = "scss", text = "" },
+  { name = "md", text = "" },
+  { name = "py", text = "" },
+  { name = "rs", text = "" },
+  { name = "go", text = "" },
+  { name = "sh", text = "" },
+  { name = "yaml", text = "" },
+  { name = "yml", text = "" },
+  { name = "toml", text = "" },
+  { name = "lock", text = "" },
+]
+prepend_globs = [
+  { url = "vite.config.*", text = "󰉁" },
+  { url = "next.config.*", text = "󰈙" },
+  { url = "tailwind.config.*", text = "󱏿" },
+]

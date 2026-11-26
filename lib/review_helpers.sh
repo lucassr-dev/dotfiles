@@ -93,7 +93,7 @@ _count_total_packages() {
   [[ ${INSTALL_ZSH:-0} -eq 1 ]] && ((total++))
   [[ ${INSTALL_FISH:-0} -eq 1 ]] && ((total++))
   [[ ${INSTALL_NUSHELL:-0} -eq 1 ]] && ((total++))
-  [[ ${INSTALL_OH_MY_ZSH:-0} -eq 1 ]] && ((total++))
+  [[ ${INSTALL_ZSH:-0} -eq 1 && ${INSTALL_ZSH_PLUGINS:-1} -eq 1 ]] && ((total++))
   [[ ${INSTALL_STARSHIP:-0} -eq 1 ]] && ((total++))
   [[ ${INSTALL_OH_MY_POSH:-0} -eq 1 ]] && ((total++))
   echo "$total"

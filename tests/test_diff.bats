@@ -32,6 +32,7 @@ _diff() {
     CONFIG_MACOS='$REPO_FALSO/macos'
     TARGET_OS=linux
     VERBOSE=$verbose
+    . lib/fileops.sh
     . data/config_map.sh
     . lib/doctor.sh
     . lib/diff.sh
@@ -162,4 +163,22 @@ _par_zshrc() {
     echo "a arvore do HOME mudou durante o diff" >&2
     return 1
   }
+}
+
+@test "diff --verbose não imprime token de .npmrc" {
+  mkdir -p "$REPO_FALSO/shared/npm"
+  printf '%s\n' '//registry.npmjs.org/:_authToken=npm_SEGREDOREPOabcdef1234567890' > "$REPO_FALSO/shared/npm/.npmrc"
+  printf '%s\n' '//registry.npmjs.org/:_authToken=npm_SEGREDOSISTEMAabcdef123456' > "$TEST_HOME/.npmrc"
+  run _diff 'run_diff' 1
+  [[ "$output" == *"conteúdo omitido"* ]]
+  [[ "$output" != *"SEGREDO"* ]]
+}
+
+@test "_show_diff do dry-run também omite credencial" {
+  local a="$BATS_TEST_TMPDIR/a" b="$BATS_TEST_TMPDIR/b"
+  printf '%s\n' 'api_key = "chaveSECRETAabcdef0123456789"' > "$a"
+  printf '%s\n' 'outra = 1' > "$b"
+  run no_ambiente ". lib/fileops.sh; _show_diff '$a' '$b'"
+  [[ "$output" == *"conteúdo omitido"* ]]
+  [[ "$output" != *"SECRETA"* ]]
 }

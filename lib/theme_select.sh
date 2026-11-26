@@ -4,7 +4,7 @@
 # theme_select.sh — telas de escolha de tema (fase 4, tarefa C: split
 # de lib/themes.sh em tres arquivos, sem mudanca de comportamento).
 #
-# Le e escreve as globais INSTALL_OH_MY_ZSH, INSTALL_POWERLEVEL10K,
+# Le e escreve as globais INSTALL_POWERLEVEL10K,
 # INSTALL_OH_MY_POSH, INSTALL_STARSHIP, SELECTED_OMZ_PLUGINS,
 # SELECTED_OMZ_EXTERNAL_PLUGINS, SELECTED_FISH_PLUGINS,
 # SELECTED_STARSHIP_PRESET e SELECTED_OMP_THEME — declaradas em
@@ -41,7 +41,7 @@ ask_themes() {
   local theme_options_with_desc=()
 
   if [[ $has_zsh -eq 1 ]]; then
-    theme_options_with_desc+=("OhMyZsh-P10k  - [zsh] Oh My Zsh + Powerlevel10k (framework completo)")
+    theme_options_with_desc+=("Powerlevel10k - [zsh] Prompt Powerlevel10k (alternativa ao Starship)")
   fi
 
   if [[ $has_zsh -eq 1 ]] || [[ $has_fish -eq 1 ]] || [[ $has_nushell -eq 1 ]]; then
@@ -61,7 +61,6 @@ ask_themes() {
   fi
 
   while true; do
-    INSTALL_OH_MY_ZSH=0
     INSTALL_POWERLEVEL10K=0
     INSTALL_OH_MY_POSH=0
     INSTALL_STARSHIP=0
@@ -84,17 +83,14 @@ ask_themes() {
       local theme_id
       theme_id=$(echo "$item" | awk '{print $1}')
       case "$theme_id" in
-        "OhMyZsh-P10k")
-          INSTALL_OH_MY_ZSH=1
-          INSTALL_POWERLEVEL10K=1
-          ;;
+        "Powerlevel10k") INSTALL_POWERLEVEL10K=1 ;;
         "Starship") INSTALL_STARSHIP=1 ;;
         "OhMyPosh") INSTALL_OH_MY_POSH=1 ;;
       esac
     done
 
     local selected_themes=()
-    [[ $INSTALL_OH_MY_ZSH -eq 1 ]] && selected_themes+=("Oh My Zsh + Powerlevel10k")
+    [[ $INSTALL_POWERLEVEL10K -eq 1 ]] && selected_themes+=("Powerlevel10k")
     [[ $INSTALL_STARSHIP -eq 1 ]] && selected_themes+=("Starship")
     [[ $INSTALL_OH_MY_POSH -eq 1 ]] && selected_themes+=("Oh My Posh")
 
@@ -108,7 +104,7 @@ ask_themes() {
         msg ""
       fi
 
-      if [[ $INSTALL_OH_MY_ZSH -eq 1 ]]; then
+      if [[ $INSTALL_POWERLEVEL10K -eq 1 ]]; then
         clear_screen
         show_section_header "🖼️  PRÉVIA DO TEMA"
         print_selection_summary "🎨 Temas" "${selected_themes[@]}"
@@ -123,18 +119,19 @@ ask_themes() {
 }
 
 # ═══════════════════════════════════════════════════════════
-# Seleção de plugins do Oh My Zsh
+# Seleção de plugins do zsh (carregados pelo antidote)
 # ═══════════════════════════════════════════════════════════
 
-ask_oh_my_zsh_plugins() {
-  [[ $INSTALL_OH_MY_ZSH -eq 0 ]] && return 0
+ask_zsh_plugins() {
+  [[ ${INSTALL_ZSH:-0} -eq 0 ]] && return 0
 
   while true; do
     SELECTED_OMZ_PLUGINS=()
     SELECTED_OMZ_EXTERNAL_PLUGINS=()
     clear_screen
-    show_section_header "🔌 PLUGINS - Oh My Zsh"
-    msg "Selecione os plugins built-in do Oh My Zsh."
+    show_section_header "🔌 PLUGINS DO ZSH"
+    msg "Plugins do Oh My Zsh, carregados pelo antidote (sem o framework inteiro)."
+    msg "Enter sem marcar nada em nenhuma das duas listas = conjunto padrão do repo."
     msg ""
 
     local omz_plugins_desc=(
@@ -182,8 +179,8 @@ ask_oh_my_zsh_plugins() {
     done
 
     clear_screen
-    show_section_header "🔌 PLUGINS EXTERNOS - Oh My Zsh"
-    msg "Selecione os plugins externos do Oh My Zsh."
+    show_section_header "🔌 PLUGINS EXTERNOS DO ZSH"
+    msg "Plugins da comunidade; os pesados carregam depois do prompt (kind:defer)."
     msg ""
 
     local external_plugins_desc=(
@@ -193,7 +190,6 @@ ask_oh_my_zsh_plugins() {
       "zsh-completions - Completions extras para vários comandos"
       "you-should-use - ⭐ Lembra dos aliases disponíveis"
       "fzf-tab - Usa fzf para completar com Tab"
-      "zsh-autocomplete - Autocomplete com menu (não combine com fzf-tab)"
     )
 
     local selected_external_desc=()
@@ -217,7 +213,8 @@ ask_oh_my_zsh_plugins() {
     fi
     [[ ${#all_plugins[@]} -eq 0 ]] && all_plugins=("(nenhum)")
 
-    if confirm_selection "🔌 Plugins Oh My Zsh" "${all_plugins[@]}"; then
+    [[ "${all_plugins[0]}" == "(nenhum)" ]] && all_plugins=("(padrão do repo)")
+    if confirm_selection "🔌 Plugins do zsh" "${all_plugins[@]}"; then
       break
     fi
     clear_screen

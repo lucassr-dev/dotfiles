@@ -51,11 +51,43 @@ dest_of() {
 }
 
 @test "doctor e diff comparam o caminho do Windows, não o ~/.config" {
-  CONFIG_SHARED=/repo/shared CONFIG_LINUX=/repo/linux CONFIG_MACOS=/repo/macos
+  CONFIG_SHARED=/repo/shared CONFIG_LINUX=/repo/linux CONFIG_MACOS=/repo/macos CONFIG_WINDOWS=/repo/windows
+  win_documents_dir() { echo "/home/teste/OneDrive/Documentos"; }
   source "$REPO_ROOT/data/config_map.sh"
   run config_map_do_os windows
   [[ "$output" == *"dir|/home/teste/AppData/Local/lazygit|/repo/shared/lazygit|"* ]]
   [[ "$output" == *"file|/home/teste/AppData/Roaming/pip/pip.ini|"* ]]
   [[ "$output" == *"file|/home/teste/AppData/Roaming/helix/languages.toml|"* ]]
   [[ "$output" != *"/home/teste/.config/lazygit"* ]]
+  [[ "$output" == *"LocalState/settings.json|/repo/windows/windows-terminal-settings.json|Windows Terminal|windows"* ]]
+  [[ "$output" == *"file|/home/teste/OneDrive/Documentos/PowerShell/Microsoft.PowerShell_profile.ps1|/repo/windows/powershell/profile.ps1|"* ]]
+  [[ "$output" == *"file|/home/teste/.wslconfig|/repo/windows/.wslconfig|"* ]]
+}
+
+@test "entradas só do Windows não aparecem no Linux" {
+  CONFIG_SHARED=/repo/shared CONFIG_LINUX=/repo/linux CONFIG_MACOS=/repo/macos CONFIG_WINDOWS=/repo/windows
+  source "$REPO_ROOT/data/config_map.sh"
+  run config_map_do_os linux
+  [[ "$output" != *"Windows Terminal"* ]]
+  [[ "$output" != *"wslconfig"* ]]
+}
+
+@test "Alacritty: hint de links usa o abridor de cada SO e continua TOML válido" {
+  local os conf
+  for os in macos windows; do
+    rm -rf "$BATS_TEST_TMPDIR/h"; mkdir -p "$BATS_TEST_TMPDIR/h"
+    HOME="$BATS_TEST_TMPDIR/h"
+    conf="$(TARGET_OS=$os config_path_os "$HOME/.config/alacritty/alacritty.toml")"
+    mkdir -p "$(dirname "$conf")"
+    cp "$REPO_ROOT/shared/alacritty/alacritty.toml" "$conf"
+    COPY_ALACRITTY_CONFIG=1 TARGET_OS=$os DRY_RUN=0 _postprocess_alacritty_opener
+    if grep -q 'xdg-open' "$conf"; then return 1; fi
+    case "$os" in
+      macos)   grep -qx 'command = "open"' "$conf" ;;
+      windows) grep -qx 'command = { program = "cmd", args = \["/c", "start", ""\] }' "$conf" ;;
+    esac
+    if command -v python3 >/dev/null 2>&1; then
+      python3 -c 'import sys,tomllib; tomllib.load(open(sys.argv[1],"rb"))' "$conf"
+    fi
+  done
 }

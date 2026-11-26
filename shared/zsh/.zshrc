@@ -1,60 +1,56 @@
 # ═══════════════════════════════════════════════════════════
-# Prompt Setup (Starship 🚀 ou Oh My Zsh + P10k ✨)
-# Use DEV_PROMPT_ZSH (ou DEV_PROMPT_PROVIDER) para escolher:
-#   starship (default) | oh-my-zsh
+# PATH (antes do prompt e dos tools: starship, mise e fzf podem morar aqui)
 # ═══════════════════════════════════════════════════════════
-export ZSH="$HOME/.oh-my-zsh"
+export PATH="$HOME/.fzf/bin:$HOME/.local/share/mise/shims:$HOME/.local/bin:$HOME/bin:$PATH"
 
-# Sem z (o zoxide faz o mesmo) e sem zsh-autocomplete (conflita com o fzf-tab).
-plugins=(git sudo extract zsh-autosuggestions fast-syntax-highlighting zsh-completions you-should-use fzf-tab)
-
-prompt_load_omz_with_p10k() {
-  ZSH_THEME="powerlevel10k/powerlevel10k"
-  if [[ -f "$ZSH/oh-my-zsh.sh" ]]; then
-    source "$ZSH/oh-my-zsh.sh"
-  else
-    [[ -o interactive ]] && echo "⚠️  Oh My Zsh não encontrado; tentando Starship (se disponível)."
-    if command -v starship >/dev/null 2>&1; then
-      eval "$(starship init zsh)"
-    fi
-    return
+# ═══════════════════════════════════════════════════════════
+# Plugins (antidote) e completions
+# A lista fica em ~/.zsh_plugins.txt (o instalador gera a partir do menu).
+# O antidote transforma a lista num .zsh estático, refeito só quando o .txt
+# muda; os plugins pesados vêm com kind:defer e carregam depois do prompt.
+# ═══════════════════════════════════════════════════════════
+_zsh_plugins="$HOME/.zsh_plugins"
+if [[ -f "${_zsh_plugins}.txt" ]]; then
+  if [[ ! "${_zsh_plugins}.zsh" -nt "${_zsh_plugins}.txt" && -f "$HOME/.antidote/antidote.zsh" ]]; then
+    (source "$HOME/.antidote/antidote.zsh" && antidote bundle <"${_zsh_plugins}.txt" >|"${_zsh_plugins}.zsh")
   fi
-  [[ -f "$HOME/.p10k.zsh" ]] && source "$HOME/.p10k.zsh"
-}
+  [[ -f "${_zsh_plugins}.zsh" ]] && source "${_zsh_plugins}.zsh"
+fi
+unset _zsh_plugins
 
-prompt_load_starship() {
-  if ! command -v starship >/dev/null 2>&1; then
-    [[ -o interactive ]] && echo "⚠️  Starship não encontrado; voltando para Oh My Zsh + Powerlevel10k."
-    prompt_load_omz_with_p10k
-    return
-  fi
+# Depois dos plugins (zsh-completions entra no fpath) e antes do fzf-tab, que
+# vem adiado. O dump fica no cache para não sujar o $HOME.
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+autoload -Uz compinit && compinit -d "${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
 
-  # Ainda carregamos o Oh My Zsh para plugins/tools, mas sem P10k.
-  ZSH_THEME=""
-  if [[ -f "$ZSH/oh-my-zsh.sh" ]]; then
-    source "$ZSH/oh-my-zsh.sh"
-  fi
-  eval "$(starship init zsh)"
-}
+# evalcache guarda a saída dos `x init zsh` em disco. Depois de atualizar uma
+# dessas ferramentas, rode _evalcache_clear. Sem o plugin, vira eval comum.
+(( $+functions[_evalcache] )) || _evalcache() { eval "$("$@")"; }
 
+# ═══════════════════════════════════════════════════════════
+# Prompt: DEV_PROMPT_ZSH=starship (padrão) | p10k
+# ═══════════════════════════════════════════════════════════
+_p10k_dir="${XDG_DATA_HOME:-$HOME/.local/share}/powerlevel10k"
 _dev_prompt_target="${DEV_PROMPT_ZSH:-${DEV_PROMPT_PROVIDER:-starship}}"
-_dev_prompt_target="${_dev_prompt_target:l}"
-
-case "$_dev_prompt_target" in
-  "starship")
-    prompt_load_starship
-    ;;
-  "oh-my-zsh"|"p10k"|"powerlevel10k")
-    prompt_load_omz_with_p10k
-    ;;
+case "${_dev_prompt_target:l}" in
+  p10k|powerlevel10k|oh-my-zsh) _dev_prompt_target=p10k ;;
+  starship) ;;
   *)
-    [[ -o interactive ]] && echo "⚠️  DEV_PROMPT_ZSH='$_dev_prompt_target' desconhecido. Usando Oh My Zsh."
-    prompt_load_omz_with_p10k
+    [[ -o interactive ]] && echo "⚠️  DEV_PROMPT_ZSH='$_dev_prompt_target' desconhecido. Usando Starship."
+    _dev_prompt_target=starship
     ;;
 esac
-
-unset -f prompt_load_omz_with_p10k prompt_load_starship
-unset _dev_prompt_target
+if [[ "$_dev_prompt_target" == starship ]] && ! command -v starship >/dev/null 2>&1; then
+  [[ -o interactive ]] && echo "⚠️  Starship não encontrado; tentando Powerlevel10k."
+  _dev_prompt_target=p10k
+fi
+if [[ "$_dev_prompt_target" == p10k && -f "$_p10k_dir/powerlevel10k.zsh-theme" ]]; then
+  source "$_p10k_dir/powerlevel10k.zsh-theme"
+  [[ -f "$HOME/.p10k.zsh" ]] && source "$HOME/.p10k.zsh"
+elif command -v starship >/dev/null 2>&1; then
+  _evalcache starship init zsh
+fi
+unset _p10k_dir _dev_prompt_target
 
 # ═══════════════════════════════════════════════════════════
 # Aliases
@@ -82,17 +78,12 @@ export VISUAL=nvim
 [[ -f "$HOME/.ripgreprc" ]] && export RIPGREP_CONFIG_PATH="$HOME/.ripgreprc"
 
 # ═══════════════════════════════════════════════════════════
-# PATH (definido antes dos tools para garantir que mise/fzf funcionem)
-# ═══════════════════════════════════════════════════════════
-export PATH="$HOME/.fzf/bin:$HOME/.local/share/mise/shims:$HOME/.local/bin:$HOME/bin:$PATH"
-
-# ═══════════════════════════════════════════════════════════
 # Tools
 # ═══════════════════════════════════════════════════════════
 
 # Zoxide (smart cd)
 if command -v zoxide >/dev/null 2>&1; then
-  eval "$(zoxide init zsh)"
+  _evalcache zoxide init zsh
   alias cd='z'
 fi
 
@@ -126,12 +117,17 @@ fi
 
 # Mise (runtime manager) - gerencia Node.js, Python, Rust, etc
 if command -v mise >/dev/null 2>&1; then
-  eval "$(mise activate zsh)"
+  _evalcache mise activate zsh
 fi
 
 # direnv (env por diretório)
 if command -v direnv >/dev/null 2>&1; then
-  eval "$(direnv hook zsh)"
+  _evalcache direnv hook zsh
+fi
+
+# Completion do uv (o instalador gravava no diretório do Oh My Zsh)
+if command -v uv >/dev/null 2>&1; then
+  _evalcache uv generate-shell-completion zsh
 fi
 
 # ═══════════════════════════════════════════════════════════
@@ -182,7 +178,7 @@ setopt HIST_IGNORE_DUPS
 setopt HIST_IGNORE_SPACE
 
 # ═══════════════════════════════════════════════════════════
-# Completion (compinit já é executado pelo Oh My Zsh)
+# Completion (o compinit roda lá em cima, logo depois dos plugins)
 # ═══════════════════════════════════════════════════════════
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'

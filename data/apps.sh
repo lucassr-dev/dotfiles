@@ -35,6 +35,11 @@ CLI_TOOLS=(
   glow          # Renderizador de Markdown no terminal
   navi          # Cheatsheets interativos (cargo/brew)
   topgrade      # Atualiza tudo (pkgs/rust/mise/brew/...) de uma vez
+  just          # Executor de tarefas (justfile)
+  jj            # Jujutsu: VCS compatível com git (Starship mostra o estado)
+  ast-grep      # Busca e reescrita por AST (refatoração precisa, usada por agentes)
+  gitleaks      # Scanner de segredos para pre-commit e CI
+  worktrunk     # git worktrees com um comando (um agente por worktree)
 )
 
 IA_TOOLS=(
@@ -51,6 +56,10 @@ IA_TOOLS=(
   ollama       # Runtime LLM local (modelos open-source)
   promptfoo    # Framework de eval/testing para LLMs
   llm          # Chamada de modelo via pipe, para scripts (Simon Willison)
+  repomix      # Empacota o repo num arquivo para dar de contexto a um LLM
+  ccusage      # Uso de tokens e custo do Claude Code/Codex pelos logs locais
+  rulesync     # Gera regras, MCP e comandos de todos os agentes de uma fonte só
+  sandbox-runtime # srt (Anthropic): sandbox de FS e rede para agentes e MCP
 )
 
 SHELLS=(

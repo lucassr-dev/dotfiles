@@ -74,6 +74,7 @@ NERD_FONTS_ALL=(
   "Lekton"
   "LiberationMono"
   "Lilex"
+  "MapleMono-NF"
   "Meslo"
   "Monaspace"
   "Monofur"
@@ -162,6 +163,12 @@ download_and_install_font() {
   if [[ "$NERD_FONTS_VERSION" != "latest" ]]; then
     primary_url="$version_url"
     fallback_url="$latest_url"
+  fi
+  # Maple Mono não está no pacote do Nerd Fonts: a variante NF vem pronta do
+  # próprio projeto (releases/latest é sempre o último release estável).
+  if [[ "$font_name" == "MapleMono-NF" ]]; then
+    primary_url="https://github.com/subframe7536/maple-font/releases/latest/download/MapleMono-NF.zip"
+    fallback_url="$primary_url"
   fi
   local temp_zip="/tmp/${font_name}.zip"
   local temp_dir="/tmp/nerd-fonts-${font_name}"

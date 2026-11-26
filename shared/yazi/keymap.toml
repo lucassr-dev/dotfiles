@@ -151,7 +151,7 @@ keymap = [
   { on = [ "~" ], run = "help", desc = "Open help" },
 ]
 
-[select]
+[pick]
 
 keymap = [
   { on = [ "<C-c>" ], run = "close", desc = "Cancel selection" },

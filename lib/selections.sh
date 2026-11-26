@@ -294,6 +294,11 @@ ask_cli_tools() {
       glow)       tools_with_desc+=("glow       - Renderizador de Markdown no terminal") ;;
       navi)       tools_with_desc+=("navi       - Cheatsheets interativos para CLI") ;;
       topgrade)   tools_with_desc+=("topgrade   - Atualiza tudo (pkgs/rust/mise/brew...) de uma vez") ;;
+      just)       tools_with_desc+=("just       - Executor de tarefas do projeto (justfile)") ;;
+      jj)         tools_with_desc+=("jj         - Jujutsu: VCS compatível com git, sem staging") ;;
+      ast-grep)   tools_with_desc+=("ast-grep   - Busca e reescrita por AST (refatoração precisa)") ;;
+      gitleaks)   tools_with_desc+=("gitleaks   - Scanner de segredos para pre-commit e CI") ;;
+      worktrunk)  tools_with_desc+=("worktrunk  - git worktrees com um comando (um agente por worktree)") ;;
       *)          tools_with_desc+=("$tool") ;;
     esac
   done
@@ -342,6 +347,10 @@ ask_ia_tools() {
       ollama)      tools_with_desc+=("ollama      - Runtime LLM local (modelos open-source)") ;;
       promptfoo)   tools_with_desc+=("promptfoo   - Framework de eval/testing para LLMs") ;;
       llm)         tools_with_desc+=("llm         - Chamada de modelo via pipe, para scripts") ;;
+      repomix)     tools_with_desc+=("repomix     - Empacota o repo como contexto para LLM") ;;
+      ccusage)     tools_with_desc+=("ccusage     - Tokens e custo do Claude Code/Codex") ;;
+      rulesync)    tools_with_desc+=("rulesync    - Regras e MCP para todos os agentes, de uma fonte só") ;;
+      sandbox-runtime) tools_with_desc+=("sandbox-runtime - srt: sandbox de FS e rede para agentes") ;;
       *)           tools_with_desc+=("$tool") ;;
     esac
   done
@@ -646,7 +655,7 @@ review_selections() {
     [[ ${INSTALL_NUSHELL:-0} -eq 1 ]] && selected_shells+=("nushell")
 
     local themes_selected=()
-    [[ ${INSTALL_OH_MY_ZSH:-0} -eq 1 ]] && themes_selected+=("OMZ+P10k")
+    [[ ${INSTALL_POWERLEVEL10K:-0} -eq 1 ]] && themes_selected+=("P10k")
     if [[ ${INSTALL_STARSHIP:-0} -eq 1 ]]; then
       local starship_label="Starship"
       if [[ "${SELECTED_STARSHIP_PRESET:-}" == "catppuccin-powerline" ]]; then
@@ -991,7 +1000,7 @@ review_selections() {
         ask_shells
         ask_nerd_fonts
         ask_themes
-        [[ $INSTALL_OH_MY_ZSH -eq 1 ]] && ask_oh_my_zsh_plugins
+        [[ $INSTALL_ZSH -eq 1 ]] && ask_zsh_plugins
         [[ $INSTALL_STARSHIP -eq 1 ]] && ask_starship_preset
         [[ $INSTALL_OH_MY_POSH -eq 1 ]] && ask_oh_my_posh_theme
         [[ $INSTALL_FISH -eq 1 ]] && ask_fish_plugins

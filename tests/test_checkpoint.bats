@@ -103,3 +103,38 @@ teardown() {
   _carregar
   [ "$INSTALL_ZSH" = "1" ]
 }
+
+@test "resume pula as etapas concluídas e roda as demais" {
+  source "$SCRIPT_DIR/lib/etapas.sh"
+  is_truthy() { [[ "${1:-}" == 1 ]]; }
+  declare -ga CRITICAL_ERRORS=()
+  STEP_CRITICAL_BASE=0
+  etapa_concluida shells
+  etapa_concluida cli
+  ETAPAS_CONCLUIDAS=()
+  checkpoint_load
+  RESUME_MODE=1
+  run etapa_ativa shells
+  [ "$status" -eq 1 ]
+  run etapa_ativa cli
+  [ "$status" -eq 1 ]
+  etapa_ativa gui
+  [ "$(etapas_ativas_total)" -eq 11 ]
+}
+
+@test "etapa com erro crítico novo não é marcada como concluída" {
+  source "$SCRIPT_DIR/lib/etapas.sh"
+  _step_count_array() { local -n _a="$1"; echo "${#_a[@]}"; }
+  declare -ga CRITICAL_ERRORS=()
+  STEP_CRITICAL_BASE=0
+  CRITICAL_ERRORS+=("falhou")
+  etapa_concluida cli
+  [ "${#ETAPAS_CONCLUIDAS[@]}" -eq 0 ]
+}
+
+@test "sem resume, etapa concluída continua ativa" {
+  source "$SCRIPT_DIR/lib/etapas.sh"
+  ETAPAS_CONCLUIDAS=(shells)
+  RESUME_MODE=0
+  etapa_ativa shells
+}

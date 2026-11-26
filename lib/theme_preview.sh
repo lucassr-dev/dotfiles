@@ -5,7 +5,7 @@
 # Variáveis globais para temas
 # ═══════════════════════════════════════════════════════════
 
-INSTALL_OH_MY_ZSH=0
+INSTALL_ZSH_PLUGINS="${INSTALL_ZSH_PLUGINS:-1}"
 INSTALL_POWERLEVEL10K=0
 INSTALL_OH_MY_POSH=0
 INSTALL_STARSHIP=0
@@ -24,7 +24,7 @@ SELECTED_OMP_THEME=""
 # Declaradas/inicializadas aqui, ESCRITAS pelas funcoes ask_* de
 # lib/theme_select.sh e LIDAS la e pelas funcoes install_* de
 # lib/themes.sh:
-#   INSTALL_OH_MY_ZSH, INSTALL_POWERLEVEL10K, INSTALL_OH_MY_POSH,
+#   INSTALL_ZSH_PLUGINS, INSTALL_POWERLEVEL10K, INSTALL_OH_MY_POSH,
 #   INSTALL_STARSHIP, SELECTED_OMZ_PLUGINS, SELECTED_OMZ_EXTERNAL_PLUGINS,
 #   SELECTED_FISH_PLUGINS, SELECTED_STARSHIP_PRESET, SELECTED_OMP_THEME
 #

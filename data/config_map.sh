@@ -74,4 +74,20 @@ config_map_do_os() {
     IFS='|' read -r tipo sistema resto <<< "$entrada"
     printf '%s|%s|%s\n' "$tipo" "$(config_path_os "$sistema" "$alvo")" "$resto"
   done
+
+  # Só do Windows, com os mesmos caminhos do export_windows_configs_back: fora
+  # da tabela porque dependem de %LOCALAPPDATA% e da pasta Documentos (que o
+  # OneDrive pode redirecionar), resolvidos só em tempo de execução.
+  [[ "$alvo" == "windows" ]] || return 0
+  local localapp
+  localapp="$(win_env_path LOCALAPPDATA "$HOME/AppData/Local")"
+  printf 'file|%s|%s|Windows Terminal|windows\n' \
+    "$localapp/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json" \
+    "$CONFIG_WINDOWS/windows-terminal-settings.json"
+  printf 'file|%s|%s|PowerShell|windows\n' \
+    "$(win_documents_dir)/PowerShell/Microsoft.PowerShell_profile.ps1" \
+    "$CONFIG_WINDOWS/powershell/profile.ps1"
+  printf 'file|%s|%s|WSL (.wslconfig)|windows\n' \
+    "$(win_env_path USERPROFILE "$HOME")/.wslconfig" \
+    "$CONFIG_WINDOWS/.wslconfig"
 }

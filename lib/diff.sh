@@ -41,6 +41,9 @@ _diff_conteudo() {
   local tipo="$1" sistema="$2" repo="$3" limite="${4:-40}"
   if [[ "$tipo" == "dir" ]]; then
     diff -rq "$repo" "$sistema" 2>/dev/null | head -"$limite"
+  elif _looks_like_secret "$repo" || _looks_like_secret "$sistema"; then
+    # Mesma regra do export (lib/fileops.sh): o --verbose imprimiria o token.
+    echo "(conteúdo omitido: parece ter credencial)"
   else
     diff -u "$repo" "$sistema" 2>/dev/null | tail -n +3 | head -"$limite"
   fi

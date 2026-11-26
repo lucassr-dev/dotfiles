@@ -73,6 +73,12 @@ init_app_catalog() {
   APP_SOURCES[glow]="brew:glow,apt:glow,winget:charmbracelet.glow,pacman:glow"
   APP_SOURCES[navi]="cargo:navi,brew:navi,pacman:navi"
   APP_SOURCES[topgrade]="cargo:topgrade,brew:topgrade,winget:topgrade-rs.topgrade"
+  APP_SOURCES[just]="cargo:just,brew:just,winget:Casey.Just,apt:just"
+  APP_SOURCES[jj]="cargo:jj-cli,brew:jj,winget:jj-vcs.jj"
+  APP_SOURCES[ast-grep]="cargo:ast-grep,brew:ast-grep,winget:ast-grep.ast-grep"
+  # Sem crate (é Go); o apt tem versão velha, mas é o que existe no Linux sem brew.
+  APP_SOURCES[gitleaks]="brew:gitleaks,winget:Gitleaks.Gitleaks,apt:gitleaks"
+  APP_SOURCES[worktrunk]="cargo:worktrunk,brew:worktrunk,winget:max-sixty.worktrunk"
   APP_SOURCES[fish]="apt:fish,brew:fish,dnf:fish,pacman:fish,zypper:fish"
   APP_SOURCES[zsh]="apt:zsh,brew:zsh,dnf:zsh,pacman:zsh,zypper:zsh"
   APP_SOURCES[nushell]="apt:nushell,brew:nushell,winget:Nushell.Nushell"

@@ -5,7 +5,7 @@
 # em tres arquivos — preview em lib/theme_preview.sh, selecao em
 # lib/theme_select.sh — sem mudanca de comportamento).
 #
-# Le as globais populadas em lib/theme_select.sh: INSTALL_OH_MY_ZSH,
+# Le as globais populadas em lib/theme_select.sh: INSTALL_ZSH_PLUGINS,
 # INSTALL_POWERLEVEL10K, INSTALL_OH_MY_POSH, INSTALL_STARSHIP,
 # SELECTED_OMZ_PLUGINS, SELECTED_OMZ_EXTERNAL_PLUGINS,
 # SELECTED_FISH_PLUGINS, SELECTED_STARSHIP_PRESET, SELECTED_OMP_THEME
@@ -25,129 +25,90 @@
 # ─────────────────────────────────────────────────────────────────
 
 # ═══════════════════════════════════════════════════════════
-# Instalação de Oh My Zsh
+# Plugins do zsh (antidote)
 # ═══════════════════════════════════════════════════════════
 
-install_oh_my_zsh() {
-  [[ $INSTALL_OH_MY_ZSH -eq 0 ]] && return 0
-  [[ $INSTALL_ZSH -eq 0 ]] && return 0
+# O conjunto que o .zshrc do repo sempre usou; vale quando ninguém escolheu
+# (perfil, ou Enter no menu sem marcar nada).
+ZSH_PLUGINS_PADRAO_OMZ=(git sudo extract)
+ZSH_PLUGINS_PADRAO_EXTERNOS=(zsh-completions fzf-tab you-should-use zsh-autosuggestions fast-syntax-highlighting)
 
-  local oh_my_zsh_dir="$HOME/.oh-my-zsh"
-  local zshrc="$HOME/.zshrc"
-
-  if [[ -d "$oh_my_zsh_dir" ]]; then
-    msg "  ℹ️  Oh My Zsh já está instalado"
-  else
-    msg "  📦 Instalando Oh My Zsh..."
-    if download_and_run_script "https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh" "Oh My Zsh" "sh" "" "--unattended"; then
-      INSTALLED_MISC+=("oh-my-zsh: framework")
-      msg "  ✅ Oh My Zsh instalado"
-    else
-      record_failure "optional" "Falha ao instalar Oh My Zsh"
-      return 1
-    fi
+# Linhas do ~/.zsh_plugins.txt. A ordem importa: fzf-tab depois do compinit
+# (que o .zshrc roda logo após carregar a lista) e antes de quem embrulha
+# widgets; syntax highlighting por último. kind:defer carrega depois do prompt.
+_zsh_plugins_lista() {
+  local -a omz=("${SELECTED_OMZ_PLUGINS[@]}") ext=("${SELECTED_OMZ_EXTERNAL_PLUGINS[@]}")
+  if [[ ${#omz[@]} -eq 0 && ${#ext[@]} -eq 0 ]]; then
+    omz=("${ZSH_PLUGINS_PADRAO_OMZ[@]}")
+    ext=("${ZSH_PLUGINS_PADRAO_EXTERNOS[@]}")
   fi
 
-  if [[ ${#SELECTED_OMZ_EXTERNAL_PLUGINS[@]} -gt 0 ]]; then
-    msg "  📦 Instalando plugins externos..."
-
-    local zsh_custom="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
-
-    for plugin in "${SELECTED_OMZ_EXTERNAL_PLUGINS[@]}"; do
-      local plugin_dir="$zsh_custom/plugins/$plugin"
-
-      if [[ -d "$plugin_dir" ]]; then
-        msg "  ℹ️  Plugin $plugin já está instalado"
-        continue
-      fi
-
-      case "$plugin" in
-        zsh-autosuggestions)
-          msg "  📥 Baixando zsh-autosuggestions..."
-          if run_mutating "clonar zsh-autosuggestions" git clone https://github.com/zsh-users/zsh-autosuggestions.git "$plugin_dir" 2>/dev/null; then
-            msg "  ✅ zsh-autosuggestions instalado"
-            INSTALLED_MISC+=("omz-plugin: zsh-autosuggestions")
-          else
-            warn "Falha ao clonar zsh-autosuggestions"
-          fi
-          ;;
-        zsh-syntax-highlighting)
-          msg "  📥 Baixando zsh-syntax-highlighting..."
-          if run_mutating "clonar zsh-syntax-highlighting" git clone https://github.com/zsh-users/zsh-syntax-highlighting.git "$plugin_dir" 2>/dev/null; then
-            msg "  ✅ zsh-syntax-highlighting instalado"
-            INSTALLED_MISC+=("omz-plugin: zsh-syntax-highlighting")
-          else
-            warn "Falha ao clonar zsh-syntax-highlighting"
-          fi
-          ;;
-        fast-syntax-highlighting)
-          msg "  📥 Baixando fast-syntax-highlighting..."
-          if run_mutating "clonar fast-syntax-highlighting" git clone https://github.com/zdharma-continuum/fast-syntax-highlighting.git "$plugin_dir" 2>/dev/null; then
-            msg "  ✅ fast-syntax-highlighting instalado"
-            INSTALLED_MISC+=("omz-plugin: fast-syntax-highlighting")
-          else
-            warn "Falha ao clonar fast-syntax-highlighting"
-          fi
-          ;;
-        zsh-autocomplete)
-          msg "  📥 Baixando zsh-autocomplete..."
-          if run_mutating "clonar zsh-autocomplete" git clone --depth 1 https://github.com/marlonrichert/zsh-autocomplete.git "$plugin_dir" 2>/dev/null; then
-            msg "  ✅ zsh-autocomplete instalado"
-            INSTALLED_MISC+=("omz-plugin: zsh-autocomplete")
-          else
-            warn "Falha ao clonar zsh-autocomplete"
-          fi
-          ;;
-        zsh-completions)
-          msg "  📥 Baixando zsh-completions..."
-          if run_mutating "clonar zsh-completions" git clone https://github.com/zsh-users/zsh-completions.git "$plugin_dir" 2>/dev/null; then
-            msg "  ✅ zsh-completions instalado"
-            INSTALLED_MISC+=("omz-plugin: zsh-completions")
-          else
-            warn "Falha ao clonar zsh-completions"
-          fi
-          ;;
-        you-should-use)
-          msg "  📥 Baixando you-should-use..."
-          if run_mutating "clonar you-should-use" git clone https://github.com/MichaelAquilina/zsh-you-should-use.git "$plugin_dir" 2>/dev/null; then
-            msg "  ✅ you-should-use instalado"
-            INSTALLED_MISC+=("omz-plugin: you-should-use")
-          else
-            warn "Falha ao clonar you-should-use"
-          fi
-          ;;
-        fzf-tab)
-          msg "  📥 Baixando fzf-tab..."
-          if run_mutating "clonar fzf-tab" git clone https://github.com/Aloxaf/fzf-tab.git "$plugin_dir" 2>/dev/null; then
-            msg "  ✅ fzf-tab instalado"
-            INSTALLED_MISC+=("omz-plugin: fzf-tab")
-          else
-            warn "Falha ao clonar fzf-tab"
-          fi
-          ;;
-      esac
+  echo "# Gerado pelo instalador do dotfiles. Para mudar, edite e abra um shell novo."
+  echo "mroth/evalcache"
+  if [[ ${#omz[@]} -gt 0 ]]; then
+    # use-omz carrega sob demanda o que os plugins do OMZ pedem; o git usa
+    # funções de lib/git.zsh (git_current_branch...) direto nos aliases.
+    echo "getantidote/use-omz"
+    local p
+    for p in "${omz[@]}"; do
+      [[ "$p" == git ]] && echo "ohmyzsh/ohmyzsh path:lib/git.zsh"
+      echo "ohmyzsh/ohmyzsh path:plugins/$p"
     done
   fi
 
-  local all_plugins=()
-  all_plugins+=("${SELECTED_OMZ_PLUGINS[@]}")
-  all_plugins+=("${SELECTED_OMZ_EXTERNAL_PLUGINS[@]}")
+  local -A tem=()
+  local e
+  for e in "${ext[@]}"; do tem[$e]=1; done
+  [[ -n "${tem[zsh-completions]:-}" ]] && echo "zsh-users/zsh-completions path:src kind:fpath"
+  [[ -n "${tem[fzf-tab]:-}" ]] && echo "Aloxaf/fzf-tab kind:defer"
+  [[ -n "${tem[you-should-use]:-}" ]] && echo "MichaelAquilina/zsh-you-should-use kind:defer"
+  [[ -n "${tem[zsh-autosuggestions]:-}" ]] && echo "zsh-users/zsh-autosuggestions kind:defer"
+  if [[ -n "${tem[fast-syntax-highlighting]:-}" ]]; then
+    echo "zdharma-continuum/fast-syntax-highlighting kind:defer"
+  elif [[ -n "${tem[zsh-syntax-highlighting]:-}" ]]; then
+    echo "zsh-users/zsh-syntax-highlighting kind:defer"
+  fi
+  return 0
+}
 
-  if [[ ${#all_plugins[@]} -gt 0 ]] && [[ -f "$zshrc" ]]; then
-    local plugins_str="${all_plugins[*]}"
+install_zsh_plugins() {
+  [[ ${INSTALL_ZSH:-0} -eq 1 && ${INSTALL_ZSH_PLUGINS:-1} -eq 1 ]] || return 0
 
-    if grep -q "^plugins=" "$zshrc"; then
-      if is_truthy "$DRY_RUN"; then
-        msg "  🔎 (dry-run) atualizaria plugins=($plugins_str) em $zshrc"
-      else
-        msg "  🔌 Configurando plugins no .zshrc..."
-        sed -i.bak "s/^plugins=.*/plugins=($plugins_str)/" "$zshrc"
-        rm -f "$zshrc.bak"
-        msg "  ✅ Plugins configurados: $plugins_str"
-      fi
+  local antidote_dir="$HOME/.antidote"
+  local lista="$HOME/.zsh_plugins.txt"
+
+  if is_truthy "${DRY_RUN:-0}"; then
+    msg "  🔎 (dry-run) clonaria o antidote em $antidote_dir e geraria $lista:"
+    _zsh_plugins_lista | sed 's/^/      /'
+    return 0
+  fi
+
+  if [[ -f "$antidote_dir/antidote.zsh" ]]; then
+    msg "  ℹ️  antidote já está instalado"
+  elif ! has_cmd git; then
+    record_failure "optional" "git não encontrado - necessário para instalar o antidote"
+    return 1
+  elif git clone --depth=1 https://github.com/mattmc3/antidote.git "$antidote_dir" >/dev/null 2>&1; then
+    INSTALLED_MISC+=("antidote: plugins do zsh")
+  else
+    record_failure "optional" "Falha ao clonar o antidote em $antidote_dir"
+    return 1
+  fi
+
+  backup_if_exists "$lista"
+  if ! _zsh_plugins_lista > "$lista"; then
+    record_failure "optional" "Falha ao gravar $lista"
+    return 1
+  fi
+  msg "  🔌 Plugins do zsh em $lista"
+
+  # Bundle já na instalação: clona os plugins agora, e o primeiro shell abre
+  # rápido em vez de baixar tudo na frente do usuário.
+  if has_cmd zsh; then
+    if zsh -c "source '$antidote_dir/antidote.zsh' && antidote bundle <'$lista' >|'$HOME/.zsh_plugins.zsh'"; then
+      msg "  ✅ Plugins do zsh baixados e compilados"
     else
-      append_block_to_file "$zshrc" "plugins=($plugins_str)"
-      msg "  ✅ Plugins adicionados ao .zshrc"
+      warn "antidote não conseguiu baixar os plugins agora; o primeiro zsh tenta de novo"
     fi
   fi
 }
@@ -160,7 +121,9 @@ install_powerlevel10k() {
   [[ $INSTALL_POWERLEVEL10K -eq 0 ]] && return 0
   [[ $INSTALL_ZSH -eq 0 ]] && return 0
 
-  local p10k_dir="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k"
+  # Pasta própria, fora de qualquer framework: o .zshrc carrega daqui quando
+  # DEV_PROMPT_ZSH=p10k ou quando o Starship não está instalado.
+  local p10k_dir="${XDG_DATA_HOME:-$HOME/.local/share}/powerlevel10k"
 
   if [[ -d "$p10k_dir" ]]; then
     msg "  ℹ️  Powerlevel10k já está instalado"
@@ -519,7 +482,8 @@ install_fish_plugins() {
 
 install_selected_themes() {
   local any_theme=0
-  [[ $INSTALL_OH_MY_ZSH -eq 1 ]] && any_theme=1
+  [[ ${INSTALL_ZSH:-0} -eq 1 && ${INSTALL_ZSH_PLUGINS:-1} -eq 1 ]] && any_theme=1
+  [[ ${INSTALL_POWERLEVEL10K:-0} -eq 1 ]] && any_theme=1
   [[ $INSTALL_STARSHIP -eq 1 ]] && any_theme=1
   [[ $INSTALL_OH_MY_POSH -eq 1 ]] && any_theme=1
 
@@ -528,7 +492,7 @@ install_selected_themes() {
   msg "▶ Instalando temas selecionados"
   msg ""
 
-  install_oh_my_zsh
+  install_zsh_plugins
   install_powerlevel10k
   install_starship
   install_oh_my_posh
@@ -538,14 +502,8 @@ install_selected_themes() {
   msg "  ✅ Temas instalados com sucesso!"
   msg ""
 
-  if [[ $INSTALL_OH_MY_ZSH -eq 1 ]]; then
-    local all_omz_plugins=()
-    all_omz_plugins+=("${SELECTED_OMZ_PLUGINS[@]}")
-    all_omz_plugins+=("${SELECTED_OMZ_EXTERNAL_PLUGINS[@]}")
-
-    if [[ ${#all_omz_plugins[@]} -gt 0 ]]; then
-      msg "  🔌 Plugins Oh My Zsh: ${all_omz_plugins[*]}"
-    fi
+  if [[ ${INSTALL_ZSH:-0} -eq 1 && ${INSTALL_ZSH_PLUGINS:-1} -eq 1 ]]; then
+    msg "  🔌 Plugins do zsh (antidote): ~/.zsh_plugins.txt"
   fi
 
   if [[ $INSTALL_FISH -eq 1 ]] && [[ ${#SELECTED_FISH_PLUGINS[@]} -gt 0 ]]; then

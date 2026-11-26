@@ -48,6 +48,8 @@ cli_tool_installed() {
     tealdeer) has_cmd tldr ;;
     yazi) has_cmd yazi ;;
     dust) has_cmd dust ;;
+    # No Windows "wt" é o Windows Terminal; lá o worktrunk se instala como git-wt.
+    worktrunk) if [[ "${TARGET_OS:-}" == "windows" ]]; then has_cmd git-wt; else has_cmd wt; fi ;;
     *) has_cmd "$tool" ;;
   esac
 }
@@ -122,6 +124,7 @@ install_cli_tools_linux() {
     case "$tool" in
       ripgrep) cmd_check="rg" ;;
       tealdeer) cmd_check="tldr" ;;
+      worktrunk) cmd_check="wt" ;;
       *) cmd_check="$tool" ;;
     esac
     install_with_priority "$tool" "$cmd_check" optional
@@ -135,6 +138,7 @@ install_cli_tools_macos() {
     case "$tool" in
       ripgrep) cmd_check="rg" ;;
       tealdeer) cmd_check="tldr" ;;
+      worktrunk) cmd_check="wt" ;;
       *) cmd_check="$tool" ;;
     esac
 
@@ -158,6 +162,7 @@ install_cli_tools_windows() {
     case "$tool" in
       ripgrep) cmd_check="rg" ;;
       tealdeer) cmd_check="tldr" ;;
+      worktrunk) cmd_check="git-wt" ;;
       tmux)
         warn "tmux não é suportado nativamente no Windows; use WSL."
         continue
@@ -176,6 +181,22 @@ install_cli_tools_windows() {
       warn "Ferramenta CLI '$tool' não encontrada no catálogo"
     fi
   done
+}
+
+# Ferramenta que só existe no npm: mesma sequência de dry-run, npm ausente e
+# falha registrada que os casos acima fazem um a um.
+_npm_global_install() {
+  local rotulo="$1" pacote="$2"
+  msg "▶ $rotulo"
+  if is_truthy "${DRY_RUN:-0}"; then
+    msg "  🔎 (dry-run) npm i -g $pacote"
+  elif ! has_cmd npm; then
+    record_failure "optional" "$pacote requer npm (Node.js): selecione node em Runtimes"
+  elif npm i -g "$pacote"; then
+    INSTALLED_MISC+=("$pacote: npm")
+  else
+    record_failure "optional" "Falha ao instalar $pacote via npm"
+  fi
 }
 
 install_selected_ia_tools() {
@@ -511,6 +532,10 @@ install_selected_ia_tools() {
           warn "promptfoo requer npm (Node.js) ou Homebrew. Instale Node primeiro."
         fi
         ;;
+      repomix)         _npm_global_install "Repomix (repo como contexto para LLM)" repomix ;;
+      ccusage)         _npm_global_install "ccusage (tokens e custo de Claude Code/Codex)" ccusage ;;
+      rulesync)        _npm_global_install "rulesync (regras e MCP para todos os agentes)" rulesync ;;
+      sandbox-runtime) _npm_global_install "sandbox-runtime (srt, sandbox para agentes)" @anthropic-ai/sandbox-runtime ;;
       llm)
         msg "▶ llm (chamada de modelo via pipe/script)"
         if is_truthy "$DRY_RUN"; then

@@ -395,20 +395,17 @@ install_windows_selected_apps() {
     case "$ide" in
       vscode) _install_windows_app vscode code "Microsoft.VisualStudioCode" "VS Code" ;;
       zed) _install_windows_app zed zed "ZedIndustries.Zed" "Zed" ;;
-      cursor) msg "  ℹ️  Cursor deve ser instalado manualmente: https://cursor.com" ;;
+      cursor) _install_windows_app cursor cursor "Anysphere.Cursor" "Cursor" ;;
       devin-desktop) install_devin_desktop ;;
       neovim) _install_windows_app neovim nvim "Neovim.Neovim" "Neovim" ;;
       sublime-text) _install_windows_app sublime-text subl "SublimeHQ.SublimeText.4" "Sublime Text" ;;
       android-studio) _install_windows_app android-studio studio "Google.AndroidStudio" "Android Studio" ;;
-      intellij-idea) msg "  ℹ️  IntelliJ IDEA: use JetBrains Toolbox para instalar." ;;
-      pycharm) msg "  ℹ️  PyCharm: use JetBrains Toolbox para instalar." ;;
-      webstorm) msg "  ℹ️  WebStorm: use JetBrains Toolbox para instalar." ;;
-      phpstorm) msg "  ℹ️  PhpStorm: use JetBrains Toolbox para instalar." ;;
-      goland) msg "  ℹ️  GoLand: use JetBrains Toolbox para instalar." ;;
-      rubymine) msg "  ℹ️  RubyMine: use JetBrains Toolbox para instalar." ;;
-      clion) msg "  ℹ️  CLion: use JetBrains Toolbox para instalar." ;;
-      rider) msg "  ℹ️  Rider: use JetBrains Toolbox para instalar." ;;
-      datagrip) msg "  ℹ️  DataGrip: use JetBrains Toolbox para instalar." ;;
+      intellij-idea|pycharm|webstorm|phpstorm|goland|rubymine|clion|rider|datagrip)
+        # As IDEs da JetBrains se instalam e atualizam pelo Toolbox (winget);
+        # _install_windows_app só roda uma vez por app.
+        _install_windows_app jetbrains-toolbox jetbrains-toolbox "JetBrains.Toolbox" "JetBrains Toolbox"
+        msg "  ℹ️  $ide: instale pelo JetBrains Toolbox."
+        ;;
       *)
         if [[ -n "${APP_SOURCES[$ide]:-}" ]]; then
           _install_windows_app "$ide" "$ide"

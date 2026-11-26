@@ -25,6 +25,8 @@ ETAPAS_CATALOGO=(
 
 ETAPAS_ONLY=""
 ETAPAS_SKIP=""
+# Etapas terminadas sem erro crítico; vai no checkpoint para o resume pular.
+declare -ga ETAPAS_CONCLUIDAS=()
 
 etapas_slugs() {
   local entrada
@@ -80,6 +82,12 @@ etapas_validar() {
 etapa_ativa() {
   local etapa="$1" nome
 
+  if [[ "${RESUME_MODE:-0}" -eq 1 ]]; then
+    for nome in "${ETAPAS_CONCLUIDAS[@]}"; do
+      [[ "$nome" == "$etapa" ]] && return 1
+    done
+  fi
+
   if [[ -n "$ETAPAS_ONLY" ]]; then
     local IFS=','
     for nome in $ETAPAS_ONLY; do
@@ -99,6 +107,17 @@ etapa_ativa() {
 }
 
 # Com --only=temas a barra tem que dizer [1/1], nao [12/13].
+# Chamada logo depois do step_end. Etapa com erro crítico novo não entra:
+# no resume ela roda de novo.
+etapa_concluida() {
+  if declare -F _step_count_array >/dev/null 2>&1 &&
+     (( $(_step_count_array CRITICAL_ERRORS) > ${STEP_CRITICAL_BASE:-0} )); then
+    return 0
+  fi
+  ETAPAS_CONCLUIDAS+=("$1")
+  checkpoint_save "install"
+}
+
 etapas_ativas_total() {
   local slug total=0
   while IFS= read -r slug; do
