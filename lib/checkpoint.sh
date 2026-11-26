@@ -74,8 +74,9 @@ checkpoint_save() {
       printf 'GIT_WORK_EMAIL=%q\n' "${GIT_WORK_EMAIL:-}"
       printf 'GIT_WORK_USER=%q\n' "${GIT_WORK_USER:-}"
       printf 'GIT_WORK_SSH_KEY=%q\n' "${GIT_WORK_SSH_KEY:-}"
-      printf 'GIT_EDITOR=%q\n' "${GIT_EDITOR:-nvim}"
-      printf 'GIT_PAGER=%q\n' "${GIT_PAGER:-delta}"
+      printf 'DF_GIT_EDITOR=%q\n' "${DF_GIT_EDITOR:-code}"
+      printf 'DF_GIT_PAGER=%q\n' "${DF_GIT_PAGER:-delta}"
+      printf 'DF_GIT_SIGN=%q\n' "${DF_GIT_SIGN:-0}"
       echo "GIT_PERSONAL_DIRS=(${GIT_PERSONAL_DIRS[*]})"
       echo "GIT_WORK_DIRS=(${GIT_WORK_DIRS[*]})"
     fi

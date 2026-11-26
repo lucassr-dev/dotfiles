@@ -15,8 +15,9 @@ GIT_WORK_NAME=""
 GIT_WORK_EMAIL=""
 GIT_WORK_USER=""
 GIT_WORK_SSH_KEY=""
-GIT_EDITOR="code"
-GIT_PAGER="delta"
+DF_GIT_EDITOR="code"
+DF_GIT_PAGER="delta"
+DF_GIT_SIGN=0
 GIT_CONFIGURE=0
 
 # Pré-carrega defaults a partir dos .gitconfig-personal/.gitconfig-work estáticos
@@ -109,6 +110,95 @@ _git_editor_command() {
     subl) echo "subl -w" ;;
     *) echo "$1" ;;
   esac
+}
+
+# Caminho que o git.exe e o ssh.exe nativos entendem. No Git Bash o $HOME vira
+# /c/Users/..., que eles não resolvem em core.sshCommand nem em signingkey.
+_git_native_path() {
+  local p="$1"
+  [[ -z "$p" ]] && return 0
+  if [[ "${TARGET_OS:-}" == "windows" ]] && command -v cygpath >/dev/null 2>&1; then
+    cygpath -m "$p"
+  else
+    printf '%s\n' "$p"
+  fi
+}
+
+# No Windows, o OpenSSH do sistema: é ele que conversa com o ssh-agent do
+# Windows. O ssh embutido no Git pediria a senha da chave a cada push.
+_git_ssh_bin() {
+  if [[ "${TARGET_OS:-}" == "windows" && -f /c/Windows/System32/OpenSSH/ssh.exe ]]; then
+    echo "C:/Windows/System32/OpenSSH/ssh.exe"
+  else
+    echo "ssh"
+  fi
+}
+
+_write_account_gitconfig() {
+  local file="$1" name="$2" email="$3" user="$4" key="$5" sign="$6"
+  {
+    echo "[user]"
+    echo "    name = $name"
+    echo "    email = $email"
+    echo "    useConfigOnly = true"
+    if [[ "$sign" -eq 1 && -n "$key" ]]; then
+      echo "    signingkey = ${key}.pub"
+    fi
+    if [[ -n "$user" ]]; then
+      printf '\n[github]\n    user = %s\n' "$user"
+    fi
+    if [[ -n "$key" ]]; then
+      # \" escapado: aspas soltas são sintaxe do formato do gitconfig e somem
+      # na leitura, e uma chave num caminho com espaço quebraria o comando.
+      printf '\n[core]\n    sshCommand = %s -i \\"%s\\" -o IdentitiesOnly=yes\n' "$(_git_ssh_bin)" "$key"
+    fi
+  } > "$file"
+}
+
+# Assinatura de commits e tags com a chave SSH de cada conta. A mesma chave
+# precisa estar no GitHub também como "Signing Key" para o selo "Verified".
+_write_ssh_signing() {
+  local gitconfig="$1" signers="$HOME/.config/git/allowed_signers" pub
+  : > "$signers"
+  pub="${GIT_PERSONAL_SSH_KEY:+$GIT_PERSONAL_SSH_KEY.pub}"
+  [[ -n "$pub" && -f "$pub" ]] && printf '%s namespaces="git" %s\n' "$GIT_PERSONAL_EMAIL" "$(cut -d' ' -f1,2 "$pub")" >> "$signers"
+  pub="${GIT_WORK_SSH_KEY:+$GIT_WORK_SSH_KEY.pub}"
+  [[ -n "$pub" && -f "$pub" ]] && printf '%s namespaces="git" %s\n' "$GIT_WORK_EMAIL" "$(cut -d' ' -f1,2 "$pub")" >> "$signers"
+
+  if [[ ! -s "$signers" ]]; then
+    warn "  ⚠️  Assinatura pedida, mas nenhuma chave .pub encontrada — commits sem assinatura"
+    rm -f "$signers"
+    return 0
+  fi
+  printf '\n[gpg]\n    format = ssh\n\n[gpg "ssh"]\n    allowedSignersFile = ~/.config/git/allowed_signers\n\n[commit]\n    gpgSign = true\n\n[tag]\n    gpgSign = true\n' >> "$gitconfig"
+  msg "  🔏 Commits e tags assinados com a chave SSH (adicione a .pub no GitHub como Signing Key)"
+}
+
+# Garante o include do dotfiles.inc no TOPO do ~/.gitconfig, preservando o
+# resto. Um ~/.gitconfig gerado pela versão antiga do instalador (que
+# sobrescrevia o arquivo inteiro) vai para o backup e é trocado.
+# SC2088: o ~ literal é intencional, o git expande sozinho.
+# shellcheck disable=SC2088
+_ensure_gitconfig_includes() {
+  local main="$HOME/.gitconfig" ref='~/.config/git/dotfiles.inc'
+  if [[ -f "$main" ]] && grep -qF 'Alternar automaticamente entre contas pessoal e trabalho' "$main"; then
+    backup_if_exists "$main"
+    rm -f "$main"
+  fi
+  if [[ -f "$main" ]] && git config -f "$main" --get-all include.path 2>/dev/null | grep -qxF "$ref"; then
+    return 0
+  fi
+  [[ -f "$main" ]] && backup_if_exists "$main"
+  local tmp
+  tmp="$(mktemp)"
+  {
+    printf '[include]\n    path = %s\n' "$ref"
+    if [[ -f "$main" ]]; then
+      echo ""
+      cat "$main"
+    fi
+  } > "$tmp"
+  mv "$tmp" "$main"
 }
 
 _find_ssh_keys() {
@@ -391,11 +481,16 @@ ask_git_configuration() {
 
   local editor_input=""
   read -r -p "  Editor padrão (nvim/vim/nano/code) [code]: " editor_input
-  GIT_EDITOR="${editor_input:-code}"
+  DF_GIT_EDITOR="${editor_input:-code}"
 
   local pager_input=""
   read -r -p "  Pager para diffs (delta/less/cat) [delta]: " pager_input
-  GIT_PAGER="${pager_input:-delta}"
+  DF_GIT_PAGER="${pager_input:-delta}"
+
+  local sign_input=""
+  read -r -p "  Assinar commits com a chave SSH? (requer a .pub no GitHub como Signing Key) [s/N]: " sign_input
+  DF_GIT_SIGN=0
+  [[ "${sign_input,,}" == s* ]] && DF_GIT_SIGN=1
 
     msg ""
     msg "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -417,8 +512,9 @@ ask_git_configuration() {
     msg "  • Diretórios: ${GIT_WORK_DIRS[*]}"
     msg ""
     msg "⚙️  PREFERÊNCIAS:"
-    msg "  • Editor: $GIT_EDITOR"
-    msg "  • Pager: $GIT_PAGER"
+    msg "  • Editor: $DF_GIT_EDITOR"
+    msg "  • Pager: $DF_GIT_PAGER"
+    msg "  • Assinar commits: $([[ "$DF_GIT_SIGN" == 1 ]] && echo sim || echo não)"
 
     local git_summary="$GIT_PERSONAL_NAME <$GIT_PERSONAL_EMAIL>"
     if confirm_selection "🔧 Git Config" "$git_summary"; then
@@ -439,91 +535,50 @@ install_git_configuration() {
 
   if is_truthy "${DRY_RUN:-0}"; then
     msg "  🔎 (dry-run) criaria ~/.gitconfig-personal e ~/.gitconfig-work"
-    msg "  🔎 (dry-run) atualizaria ~/.gitconfig com includeIf para contas pessoal/trabalho"
+    msg "  🔎 (dry-run) geraria ~/.config/git/dotfiles.inc e o incluiria no topo do ~/.gitconfig"
     msg "  🔎 (dry-run) garantiria diretórios: ${GIT_PERSONAL_DIRS[*]} ${GIT_WORK_DIRS[*]}"
     return 0
   fi
 
-  local gitconfig_personal="$HOME/.gitconfig-personal"
+  local personal_key work_key sign=0
+  personal_key="$(_git_native_path "$GIT_PERSONAL_SSH_KEY")"
+  work_key="$(_git_native_path "$GIT_WORK_SSH_KEY")"
+  [[ "${DF_GIT_SIGN:-0}" == "1" ]] && sign=1
+
   if [[ -z "$GIT_PERSONAL_NAME" ]] || [[ -z "$GIT_PERSONAL_EMAIL" ]]; then
     warn "  ⚠️  Nome ou email pessoal vazio — preservando ~/.gitconfig-personal existente"
   else
-    cat > "$gitconfig_personal" << EOF
-[user]
-    name = $GIT_PERSONAL_NAME
-    email = $GIT_PERSONAL_EMAIL
-    useConfigOnly = true
-EOF
-
-    if [[ -n "$GIT_PERSONAL_USER" ]]; then
-      cat >> "$gitconfig_personal" << EOF
-
-[github]
-    user = $GIT_PERSONAL_USER
-EOF
-    fi
-
-    if [[ -n "$GIT_PERSONAL_SSH_KEY" ]]; then
-      cat >> "$gitconfig_personal" << EOF
-
-[core]
-    sshCommand = ssh -i "${GIT_PERSONAL_SSH_KEY}" -o IdentitiesOnly=yes
-EOF
-    fi
-
+    _write_account_gitconfig "$HOME/.gitconfig-personal" "$GIT_PERSONAL_NAME" "$GIT_PERSONAL_EMAIL" "$GIT_PERSONAL_USER" "$personal_key" "$sign"
     msg "  ✅ Criado: ~/.gitconfig-personal"
 
     # Só a identidade vale em qualquer pasta. O sshCommand da conta pessoal
     # fica restrito aos includeIf, senão força a chave pessoal em todo remoto.
-    cat > "$HOME/.gitconfig-identity" << EOF
-[user]
-    name = $GIT_PERSONAL_NAME
-    email = $GIT_PERSONAL_EMAIL
-EOF
+    {
+      echo "[user]"
+      echo "    name = $GIT_PERSONAL_NAME"
+      echo "    email = $GIT_PERSONAL_EMAIL"
+      if [[ "$sign" -eq 1 && -n "$personal_key" ]]; then
+        echo "    signingkey = ${personal_key}.pub"
+      fi
+    } > "$HOME/.gitconfig-identity"
   fi
 
-  local gitconfig_work="$HOME/.gitconfig-work"
   if [[ -z "$GIT_WORK_NAME" ]] || [[ -z "$GIT_WORK_EMAIL" ]]; then
     warn "  ⚠️  Nome ou email de trabalho vazio — preservando ~/.gitconfig-work existente"
   else
-    cat > "$gitconfig_work" << EOF
-[user]
-    name = $GIT_WORK_NAME
-    email = $GIT_WORK_EMAIL
-    useConfigOnly = true
-EOF
-
-    if [[ -n "$GIT_WORK_USER" ]]; then
-      cat >> "$gitconfig_work" << EOF
-
-[github]
-    user = $GIT_WORK_USER
-EOF
-    fi
-
-    if [[ -n "$GIT_WORK_SSH_KEY" ]]; then
-      cat >> "$gitconfig_work" << EOF
-
-[core]
-    sshCommand = ssh -i "${GIT_WORK_SSH_KEY}" -o IdentitiesOnly=yes
-EOF
-    fi
-
+    _write_account_gitconfig "$HOME/.gitconfig-work" "$GIT_WORK_NAME" "$GIT_WORK_EMAIL" "$GIT_WORK_USER" "$work_key" "$sign"
     msg "  ✅ Criado: ~/.gitconfig-work"
   fi
 
-  local gitconfig="$HOME/.gitconfig"
+  # Tudo o que o instalador gera mora em ~/.config/git/dotfiles.inc; o
+  # ~/.gitconfig só o inclui no topo. Antes ele era sobrescrito inteiro e
+  # perdia o que outras ferramentas gravam lá (git lfs, gh, safe.directory).
+  local gitconfig="$HOME/.config/git/dotfiles.inc"
+  mkdir -p "$(dirname "$gitconfig")"
   backup_if_exists "$gitconfig"
   cat > "$gitconfig" << 'EOF'
-[color]
-    status = auto
-    branch = auto
-    interactive = auto
-    diff = auto
-
-# ════════════════════════════════════════════════════════════════
-# Alternar automaticamente entre contas pessoal e trabalho
-# ════════════════════════════════════════════════════════════════
+# Gerado pelo instalador do dotfiles. Para sobrescrever algo, edite o
+# ~/.gitconfig: ele inclui este arquivo no topo, então o que vier depois vale.
 
 # Identidade pessoal como padrão em qualquer pasta; os includeIf abaixo sobrescrevem
 [include]
@@ -551,17 +606,14 @@ EOF
     } >> "$gitconfig"
   done
 
-  local editor_cmd pager="$GIT_PAGER"
-  editor_cmd="$(_git_editor_command "$GIT_EDITOR")"
+  local editor_cmd pager="$DF_GIT_PAGER"
+  editor_cmd="$(_git_editor_command "$DF_GIT_EDITOR")"
   if [[ "$pager" == "delta" ]] && ! has_cmd delta; then
     warn "  ⚠️  delta não encontrado — usando less como pager do git"
     pager="less"
   fi
 
   cat >> "$gitconfig" << EOF
-# ════════════════════════════════════════════════════════════════
-# Aliases úteis
-# ════════════════════════════════════════════════════════════════
 [alias]
     st = status
     co = checkout
@@ -572,25 +624,33 @@ EOF
     unstage = reset HEAD --
     undo = reset --soft HEAD~1
 
-# ════════════════════════════════════════════════════════════════
-# Configurações de diff e merge
-# ════════════════════════════════════════════════════════════════
 [core]
     editor = $editor_cmd
     pager = $pager
 
+# zdiff3: mostra a base do conflito sem repetir as linhas iguais dos dois lados
 [merge]
-    conflictstyle = diff3
+    conflictstyle = zdiff3
 
 [diff]
+    algorithm = histogram
     colorMoved = default
+    colorMovedWS = allow-indentation-change
 
-# ════════════════════════════════════════════════════════════════
-# Configurações de push e pull
-# ════════════════════════════════════════════════════════════════
+# Reaplica sozinho a resolução de um conflito que já foi resolvido antes
+[rerere]
+    enabled = true
+    autoupdate = true
+
+[rebase]
+    autoSquash = true
+    autoStash = true
+    updateRefs = true
+
 [push]
     default = current
     autoSetupRemote = true
+    followTags = true
 
 [pull]
     rebase = false
@@ -598,9 +658,21 @@ EOF
 [fetch]
     prune = true
 
-# ════════════════════════════════════════════════════════════════
-# Outras configurações úteis
-# ════════════════════════════════════════════════════════════════
+[branch]
+    sort = -committerdate
+
+[tag]
+    sort = version:refname
+
+[column]
+    ui = auto
+
+[help]
+    autocorrect = prompt
+
+[commit]
+    verbose = true
+
 [init]
     defaultBranch = main
 EOF
@@ -619,22 +691,32 @@ EOF
 EOF_DELTA
   fi
 
-  if [[ "${TARGET_OS:-}" == "windows" ]]; then
-    cat >> "$gitconfig" << 'EOF_WIN'
+  # fsmonitor nativo só existe no Windows e no macOS. longpaths: node_modules
+  # passa fácil do limite de 260 caracteres do Windows.
+  local helper
+  case "${TARGET_OS:-}" in
+    windows)
+      printf '\n[core]\n    longpaths = true\n    fsmonitor = true\n    untrackedCache = true\n\n[credential]\n    helper = manager\n' >> "$gitconfig"
+      helper="manager"
+      ;;
+    macos)
+      printf '\n[core]\n    fsmonitor = true\n    untrackedCache = true\n\n[credential]\n    helper = osxkeychain\n' >> "$gitconfig"
+      helper="osxkeychain"
+      ;;
+    *)
+      helper="cache --timeout=3600"
+      has_cmd git-credential-manager && helper="manager"
+      printf '\n[core]\n    untrackedCache = true\n\n[credential]\n    helper = %s\n' "$helper" >> "$gitconfig"
+      ;;
+  esac
+  msg "  ℹ️  Credential helper: $helper"
 
-[credential]
-    helper = manager
-EOF_WIN
-    msg "  ℹ️  Credential helper: manager (Git Credential Manager)"
-  else
-    cat >> "$gitconfig" << 'EOF_UNIX'
-
-[credential]
-    helper = cache --timeout=3600
-EOF_UNIX
+  if [[ "$sign" -eq 1 ]]; then
+    _write_ssh_signing "$gitconfig"
   fi
 
-  msg "  ✅ Criado: ~/.gitconfig"
+  _ensure_gitconfig_includes
+  msg "  ✅ Criado: ~/.config/git/dotfiles.inc (incluído no topo do ~/.gitconfig)"
   msg ""
 
   msg "  📁 Criando diretórios configurados..."

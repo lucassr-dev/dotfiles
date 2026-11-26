@@ -1,42 +1,26 @@
-[color]
-    status = auto
-    branch = auto
-    interactive = auto
-    diff = auto
+# ~/.gitconfig estatico (usado quando o Git nao e configurado interativamente).
+# O fluxo interativo gera ~/.config/git/dotfiles.inc com o mesmo conteudo, mais
+# identidade padrao, credencial por sistema e assinatura opcional.
 
 # ════════════════════════════════════════════════════════════════
 # Alternar automaticamente entre contas pessoal e trabalho
 # ════════════════════════════════════════════════════════════════
-#
-# Estrutura recomendada de diretórios:
-# ~/personal/    → Usa .gitconfig-personal (conta pessoal)
-# ~/projects/    → Usa .gitconfig-personal (conta pessoal)
-# ~/work/        → Usa .gitconfig-work (conta trabalho)
-# ~/workspace/   → Usa .gitconfig-work (conta trabalho)
-#
-# Como usar:
-# 1. Clone seus repos pessoais em ~/personal/ ou ~/projects/
-# 2. Clone seus repos de trabalho em ~/work/ ou ~/workspace/
-# 3. O Git alternará automaticamente name/email baseado no diretório
-# ════════════════════════════════════════════════════════════════
+# ~/personal/ e ~/projects/  -> ~/.gitconfig-personal
+# ~/work/ e ~/workspace/     -> ~/.gitconfig-work
+# gitdir/i: o NTFS e o APFS nao diferenciam maiusculas.
 
-# Conta pessoal (projetos pessoais)
-[includeIf "gitdir:~/personal/"]
+[includeIf "gitdir/i:~/personal/"]
     path = ~/.gitconfig-personal
 
-[includeIf "gitdir:~/projects/"]
+[includeIf "gitdir/i:~/projects/"]
     path = ~/.gitconfig-personal
 
-# Conta trabalho
-[includeIf "gitdir:~/work/"]
+[includeIf "gitdir/i:~/work/"]
     path = ~/.gitconfig-work
 
-[includeIf "gitdir:~/workspace/"]
+[includeIf "gitdir/i:~/workspace/"]
     path = ~/.gitconfig-work
 
-# ════════════════════════════════════════════════════════════════
-# Aliases úteis
-# ════════════════════════════════════════════════════════════════
 [alias]
     st = status
     co = checkout
@@ -47,9 +31,6 @@
     unstage = reset HEAD --
     undo = reset --soft HEAD~1
 
-# ════════════════════════════════════════════════════════════════
-# Configurações de diff e merge
-# ════════════════════════════════════════════════════════════════
 [core]
     editor = nvim
     pager = delta
@@ -64,27 +45,50 @@
     line-numbers = true
 
 [merge]
-    conflictstyle = diff3
+    conflictstyle = zdiff3
 
 [diff]
+    algorithm = histogram
     colorMoved = default
+    colorMovedWS = allow-indentation-change
 
-# ════════════════════════════════════════════════════════════════
-# Configurações de push e pull
-# ════════════════════════════════════════════════════════════════
+[rerere]
+    enabled = true
+    autoupdate = true
+
+[rebase]
+    autoSquash = true
+    autoStash = true
+    updateRefs = true
+
 [push]
     default = current
     autoSetupRemote = true
+    followTags = true
 
 [pull]
     rebase = false
 
-# ════════════════════════════════════════════════════════════════
-# Outras configurações úteis
-# ════════════════════════════════════════════════════════════════
+[fetch]
+    prune = true
+
+[branch]
+    sort = -committerdate
+
+[tag]
+    sort = version:refname
+
+[column]
+    ui = auto
+
+[help]
+    autocorrect = prompt
+
+[commit]
+    verbose = true
+
 [init]
     defaultBranch = main
 
-[credential]
-    helper = manager-core
-    helper = cache --timeout=3600
+# Sem [credential]: o Git for Windows ja grava "manager" no nivel de sistema, e
+# no macOS/Linux o helper certo depende do sistema (o fluxo interativo escolhe).

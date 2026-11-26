@@ -6,7 +6,7 @@
 # ┌─────────────────────────────────────────────────────────────┐
 # │ GitHub - Conta Pessoal                                       │
 # └─────────────────────────────────────────────────────────────┘
-Host github-personal
+Host github.com-seu-usuario
     HostName github.com
     User git
     IdentityFile ~/.ssh/id_ed25519_personal
@@ -15,7 +15,7 @@ Host github-personal
 # ┌─────────────────────────────────────────────────────────────┐
 # │ GitHub - Conta Trabalho                                      │
 # └─────────────────────────────────────────────────────────────┘
-Host github-work
+Host github.com-usuario-trabalho
     HostName github.com
     User git
     IdentityFile ~/.ssh/id_ed25519_work
@@ -55,10 +55,10 @@ Host *
 # ════════════════════════════════════════════════════════════════
 #
 # 1. Clone com alias:
-#    git clone git@github-personal:usuario/repo.git
+#    git clone git@github.com-seu-usuario:usuario/repo.git
 #
 # 2. Alterar remote existente:
-#    git remote set-url origin git@github-work:empresa/projeto.git
+#    git remote set-url origin git@github.com-usuario-trabalho:empresa/projeto.git
 #
 # 3. SSH para servidor:
 #    ssh meu-servidor
