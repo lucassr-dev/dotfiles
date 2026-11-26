@@ -737,7 +737,7 @@ _install_via_winget() {
 
   if winget list --id "$pkg" -e --source winget 2>/dev/null | tr -d '\r' | grep -Fq "$pkg"; then
     msg "  🔄 Atualizando $app via winget ($pkg)..."
-    if winget upgrade --id "$pkg" -e --source winget --accept-source-agreements --accept-package-agreements; then
+    if winget upgrade --id "$pkg" -e --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity; then
       INSTALLED_MISC+=("$app: winget upgrade")
       return 0
     fi
@@ -747,7 +747,7 @@ _install_via_winget() {
 
   msg "  📦 Instalando $app via winget ($pkg)..."
 
-  if winget install --id "$pkg" -e --source winget --accept-source-agreements --accept-package-agreements; then
+  if winget install --id "$pkg" -e --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity; then
     INSTALLED_MISC+=("$app: winget install")
     declare -F refresh_windows_path >/dev/null && refresh_windows_path
     return 0

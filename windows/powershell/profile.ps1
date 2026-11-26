@@ -5,32 +5,22 @@
 # SSH Agent — Windows OpenSSH Service
 # ═══════════════════════════════════════════════════════════
 
-# Garantir que o serviço ssh-agent está rodando
-if (Get-Service ssh-agent -ErrorAction SilentlyContinue) {
-    $sshAgent = Get-Service ssh-agent
-    if ($sshAgent.Status -ne 'Running') {
-        try { Start-Service ssh-agent } catch {}
-    }
-}
-
 # Git deve usar o OpenSSH do Windows (não o bundled no Git Bash)
 $windowsSsh = "C:/Windows/System32/OpenSSH/ssh.exe"
 if (Test-Path $windowsSsh) {
     $env:GIT_SSH = $windowsSsh
 }
 
-# Auto-load chaves privadas
-$sshDir = Join-Path $env:USERPROFILE ".ssh"
-if (Test-Path $sshDir) {
-    Get-ChildItem "$sshDir/id_*" -File -ErrorAction SilentlyContinue |
-        Where-Object { $_.Extension -ne '.pub' } |
-        ForEach-Object {
-            $loaded = ssh-add -l 2>$null
-            $fp = (ssh-keygen -lf $_.FullName 2>$null) -split '\s+' | Select-Object -Index 1
-            if ($fp -and $loaded -notmatch [regex]::Escape($fp)) {
-                ssh-add $_.FullName 2>$null
-            }
-        }
+# O serviço fica automático pelo windows/configuration.winget. Aqui só carrega
+# as chaves id_* quando o agent está vazio (ssh-add -l sai 1): o agent do
+# Windows guarda as chaves entre reboots, então isso roda uma vez, não a cada shell.
+if ((Get-Service ssh-agent -ErrorAction SilentlyContinue).Status -eq 'Running') {
+    ssh-add -l *> $null
+    if ($LASTEXITCODE -eq 1) {
+        Get-ChildItem (Join-Path $env:USERPROFILE ".ssh/id_*") -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Extension -ne '.pub' } |
+            ForEach-Object { ssh-add $_.FullName }
+    }
 }
 
 function Initialize-StarshipPrompt {
@@ -123,19 +113,20 @@ switch ($promptPreference) {
 }
 
 <# --------------------------- PSReadLine Setup ----------------------------- #>
-if (Get-Module -ListAvailable -Name PSReadLine) {
-    Import-Module -Name PSReadLine
-    Set-PSReadLineOption -EditMode Emacs
-    Set-PSReadLineOption -BellStyle None
-    Set-PSReadLineOption -PredictionSource History
+# O PowerShell 7 já carrega o PSReadLine; Get-Module -ListAvailable varria o
+# PSModulePath (no OneDrive) a cada abertura.
+Set-PSReadLineOption -EditMode Emacs
+Set-PSReadLineOption -BellStyle None
+# Predição exige terminal com VT e saída não redirecionada; fora disso (tarefas
+# do VS Code, pipes) lançava erro e abortava o resto do perfil.
+if ($Host.UI.SupportsVirtualTerminal -and -not [Console]::IsOutputRedirected) {
+    Set-PSReadLineOption -PredictionSource HistoryAndPlugin
     Set-PSReadLineOption -PredictionViewStyle ListView
-    Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
-    Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
-    Set-PSReadLineKeyHandler -Key Tab -Function Complete
-    Set-PSReadLineKeyHandler -Key Ctrl+f -Function ForwardWord
-} else {
-    Write-Verbose "PSReadLine não encontrado; pulando configuração de edição/predição."
 }
+Set-PSReadLineKeyHandler -Key UpArrow -Function HistorySearchBackward
+Set-PSReadLineKeyHandler -Key DownArrow -Function HistorySearchForward
+Set-PSReadLineKeyHandler -Key Tab -Function MenuComplete
+Set-PSReadLineKeyHandler -Key Ctrl+f -Function ForwardWord
 
 <# ------------------------ Package Manager Hooks --------------------------- #>
 $ChocolateyProfile = "$env:ChocolateyInstall\helpers\chocolateyProfile.psm1"
@@ -143,30 +134,24 @@ if (Test-Path $ChocolateyProfile) {
     Import-Module $ChocolateyProfile
 }
 
-if (Get-Module -ListAvailable -Name Microsoft.WinGet.CommandNotFound) {
-    Import-Module Microsoft.WinGet.CommandNotFound
-}
+Import-Module Microsoft.WinGet.CommandNotFound -ErrorAction SilentlyContinue
 
 <# ----------------------- Runtime & Tool Activation ------------------------ #>
+# Out-String junta o script num texto só: passado por pipe direto, o
+# Invoke-Expression recebe linha por linha e quebra em todo bloco { }.
 if (Get-Command mise -ErrorAction SilentlyContinue) {
-    mise activate pwsh | Invoke-Expression
+    (& mise activate pwsh) | Out-String | Invoke-Expression
 }
 
 if (Get-Command direnv -ErrorAction SilentlyContinue) {
-    direnv hook pwsh | Invoke-Expression
+    (& direnv hook pwsh) | Out-String | Invoke-Expression
 }
 
 if (Get-Command zoxide -ErrorAction SilentlyContinue) {
-    Invoke-Expression (& { (zoxide init powershell) })
+    (& zoxide init powershell) | Out-String | Invoke-Expression
 }
 
-if (Get-Module -ListAvailable -Name Terminal-Icons) {
-    Import-Module Terminal-Icons
-}
-
-if (Get-Module -ListAvailable -Name z) {
-    Import-Module z
-}
+Import-Module Terminal-Icons -ErrorAction SilentlyContinue
 
 <# ---------------------------- Helper Functions ---------------------------- #>
 # Alias tem precedência sobre função no PowerShell: sem remover os nativos
@@ -260,9 +245,9 @@ function dps { docker ps @args }
 function dimg { docker images @args }
 function drun { docker run @args }
 function dexec { docker exec -it @args }
-function dcompose { docker-compose @args }
-function dup { docker-compose up -d @args }
-function ddown { docker-compose down @args }
+function dcompose { docker compose @args }
+function dup { docker compose up -d @args }
+function ddown { docker compose down @args }
 
 <# -------------------------- Navegação Rápida ------------------------------ #>
 function .. { Set-Location .. }
@@ -284,6 +269,3 @@ function create-laravel { composer create-project laravel/laravel @args }
 function env-node { $env:NODE_ENV = "development" }
 function env-prod { $env:NODE_ENV = "production" }
 
-<# ------------------------------ Boas-vindas -------------------------------- #>
-Write-Host (Get-Location) -ForegroundColor Yellow
-Write-Host "Perfil PowerShell carregado." -ForegroundColor DarkGray

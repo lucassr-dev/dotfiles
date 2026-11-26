@@ -1,0 +1,344 @@
+# yaml-language-server: $schema=https://aka.ms/configuration-dsc-schema/0.2
+#
+# Ambiente de desenvolvimento Windows deste dotfiles, declarativo e idempotente.
+# Aplicar:  winget configure -f windows/configuration.winget --accept-configuration-agreements
+# Conferir: winget configure test -f windows/configuration.winget
+# Runtimes (node, python, go...) ficam com o mise; drivers, perifericos e jogos ficam fora.
+properties:
+  configurationVersion: 0.2.0
+  assertions:
+    - resource: Microsoft.Windows.Developer/OsVersion
+      directives:
+        description: Windows 11 ou mais novo
+        allowPrerelease: true
+      settings:
+        MinVersion: '10.0.22000'
+  resources:
+    - resource: Microsoft.Windows.Developer/DeveloperMode
+      directives:
+        description: Modo de desenvolvedor (symlinks sem admin para git e pnpm)
+        allowPrerelease: true
+        securityContext: elevated
+      settings:
+        Ensure: Present
+    # --- Shell e terminal ---
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: microsoft-powershell
+      directives:
+        description: Instalar Microsoft.PowerShell
+        allowPrerelease: true
+      settings:
+        id: Microsoft.PowerShell
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: microsoft-windowsterminal
+      directives:
+        description: Instalar Microsoft.WindowsTerminal
+        allowPrerelease: true
+      settings:
+        id: Microsoft.WindowsTerminal
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: starship-starship
+      directives:
+        description: Instalar Starship.Starship
+        allowPrerelease: true
+      settings:
+        id: Starship.Starship
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: devcom-jetbrainsmononerdfont
+      directives:
+        description: Instalar DEVCOM.JetBrainsMonoNerdFont
+        allowPrerelease: true
+      settings:
+        id: DEVCOM.JetBrainsMonoNerdFont
+        source: winget
+    # --- Git e runtimes ---
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: git-git
+      directives:
+        description: Instalar Git.Git
+        allowPrerelease: true
+      settings:
+        id: Git.Git
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: github-cli
+      directives:
+        description: Instalar GitHub.cli
+        allowPrerelease: true
+      settings:
+        id: GitHub.cli
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: jdx-mise
+      directives:
+        description: Instalar jdx.mise
+        allowPrerelease: true
+      settings:
+        id: jdx.mise
+        source: winget
+    # --- Editores e IDEs ---
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: microsoft-visualstudiocode
+      directives:
+        description: Instalar Microsoft.VisualStudioCode
+        allowPrerelease: true
+      settings:
+        id: Microsoft.VisualStudioCode
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: microsoft-visualstudio-community
+      directives:
+        description: Instalar Microsoft.VisualStudio.Community
+        allowPrerelease: true
+      settings:
+        id: Microsoft.VisualStudio.Community
+        source: winget
+    # --- Containers e virtualizacao ---
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: docker-dockerdesktop
+      directives:
+        description: Instalar Docker.DockerDesktop
+        allowPrerelease: true
+      settings:
+        id: Docker.DockerDesktop
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: microsoft-wsl
+      directives:
+        description: Instalar Microsoft.WSL
+        allowPrerelease: true
+      settings:
+        id: Microsoft.WSL
+        source: winget
+    # --- CLIs modernas ---
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: junegunn-fzf
+      directives:
+        description: Instalar junegunn.fzf
+        allowPrerelease: true
+      settings:
+        id: junegunn.fzf
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: burntsushi-ripgrep-msvc
+      directives:
+        description: Instalar BurntSushi.ripgrep.MSVC
+        allowPrerelease: true
+      settings:
+        id: BurntSushi.ripgrep.MSVC
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: sharkdp-bat
+      directives:
+        description: Instalar sharkdp.bat
+        allowPrerelease: true
+      settings:
+        id: sharkdp.bat
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: sharkdp-fd
+      directives:
+        description: Instalar sharkdp.fd
+        allowPrerelease: true
+      settings:
+        id: sharkdp.fd
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: eza-community-eza
+      directives:
+        description: Instalar eza-community.eza
+        allowPrerelease: true
+      settings:
+        id: eza-community.eza
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: ajeetdsouza-zoxide
+      directives:
+        description: Instalar ajeetdsouza.zoxide
+        allowPrerelease: true
+      settings:
+        id: ajeetdsouza.zoxide
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: dandavison-delta
+      directives:
+        description: Instalar dandavison.delta
+        allowPrerelease: true
+      settings:
+        id: dandavison.delta
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: jesseduffield-lazygit
+      directives:
+        description: Instalar JesseDuffield.lazygit
+        allowPrerelease: true
+      settings:
+        id: JesseDuffield.lazygit
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: jqlang-jq
+      directives:
+        description: Instalar jqlang.jq
+        allowPrerelease: true
+      settings:
+        id: jqlang.jq
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: mikefarah-yq
+      directives:
+        description: Instalar MikeFarah.yq
+        allowPrerelease: true
+      settings:
+        id: MikeFarah.yq
+        source: winget
+    # --- Utilitarios de dev ---
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: 7zip-7zip
+      directives:
+        description: Instalar 7zip.7zip
+        allowPrerelease: true
+      settings:
+        id: 7zip.7zip
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: curl-curl
+      directives:
+        description: Instalar cURL.cURL
+        allowPrerelease: true
+      settings:
+        id: cURL.cURL
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: jernejsimoncic-wget
+      directives:
+        description: Instalar JernejSimoncic.Wget
+        allowPrerelease: true
+      settings:
+        id: JernejSimoncic.Wget
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: kitware-cmake
+      directives:
+        description: Instalar Kitware.CMake
+        allowPrerelease: true
+      settings:
+        id: Kitware.CMake
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: gyan-ffmpeg
+      directives:
+        description: Instalar Gyan.FFmpeg
+        allowPrerelease: true
+      settings:
+        id: Gyan.FFmpeg
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: microsoft-powertoys
+      directives:
+        description: Instalar Microsoft.PowerToys
+        allowPrerelease: true
+      settings:
+        id: Microsoft.PowerToys
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: ngrok-ngrok
+      directives:
+        description: Instalar Ngrok.Ngrok
+        allowPrerelease: true
+      settings:
+        id: Ngrok.Ngrok
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: nssm-nssm
+      directives:
+        description: Instalar NSSM.NSSM
+        allowPrerelease: true
+      settings:
+        id: NSSM.NSSM
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: rclone-rclone
+      directives:
+        description: Instalar Rclone.Rclone
+        allowPrerelease: true
+      settings:
+        id: Rclone.Rclone
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: stripe-stripecli
+      directives:
+        description: Instalar Stripe.StripeCli
+        allowPrerelease: true
+      settings:
+        id: Stripe.StripeCli
+        source: winget
+    # --- Apps ---
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: anthropic-claude
+      directives:
+        description: Instalar Anthropic.Claude
+        allowPrerelease: true
+      settings:
+        id: Anthropic.Claude
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: google-antigravity
+      directives:
+        description: Instalar Google.Antigravity
+        allowPrerelease: true
+      settings:
+        id: Google.Antigravity
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: tailscale-tailscale
+      directives:
+        description: Instalar Tailscale.Tailscale
+        allowPrerelease: true
+      settings:
+        id: Tailscale.Tailscale
+        source: winget
+    - resource: Microsoft.WinGet.DSC/WinGetPackage
+      id: termius-termius
+      directives:
+        description: Instalar Termius.Termius
+        allowPrerelease: true
+      settings:
+        id: Termius.Termius
+        source: winget
+    # --- Servicos e modulos ---
+    - resource: PSDscResources/Service
+      id: ssh-agent
+      directives:
+        description: ssh-agent do Windows automatico e rodando (vem Disabled)
+        allowPrerelease: true
+        securityContext: elevated
+      settings:
+        Name: ssh-agent
+        StartupType: Automatic
+        State: Running
+    - resource: PowerShellGet/PSModule
+      id: terminal-icons
+      dependsOn:
+        - microsoft-powershell
+      directives:
+        description: Modulo Terminal-Icons usado pelo perfil do PowerShell
+        allowPrerelease: true
+      settings:
+        Name: Terminal-Icons
+        Repository: PSGallery
+    # --- Workloads do Visual Studio (vs.vsconfig ao lado deste arquivo) ---
+    - resource: Microsoft.VisualStudio.DSC/VSComponents
+      dependsOn:
+        - microsoft-visualstudio-community
+      directives:
+        description: Workloads e componentes do VS Community 2026
+        allowPrerelease: true
+        securityContext: elevated
+      settings:
+        productId: Microsoft.VisualStudio.Product.Community
+        channelId: VisualStudio.18.Release
+        vsConfigFile: '${WinGetConfigRoot}\vs.vsconfig'
+        includeRecommended: true

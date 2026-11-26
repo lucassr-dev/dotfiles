@@ -39,14 +39,14 @@ winget_install() {
 
   if winget list --id "$package_id" -e --source winget 2>/dev/null | tr -d '\r' | grep -Fq "$package_id"; then
     msg "  🔄 Atualizando $friendly_name via winget..."
-    if winget upgrade --id "$package_id" -e --source winget --accept-source-agreements --accept-package-agreements; then
+    if winget upgrade --id "$package_id" -e --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity; then
       INSTALLED_MISC+=("winget: $friendly_name (upgrade)")
     fi
     return 0
   fi
 
   msg "  📦 Instalando $friendly_name via winget..."
-  if winget install --id "$package_id" -e --source winget --accept-source-agreements --accept-package-agreements; then
+  if winget install --id "$package_id" -e --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity; then
     INSTALLED_MISC+=("winget: $friendly_name")
     refresh_windows_path
   else
@@ -153,7 +153,7 @@ install_windows_base_dependencies() {
     winget_install "Git.Git" "Git" "critical"
     winget_install "Microsoft.PowerShell" "PowerShell 7" "critical"
     winget_install "Microsoft.WindowsTerminal" "Windows Terminal" "critical"
-    winget_install "ImageMagick.ImageMagick" "ImageMagick" "critical"
+    winget_install "ImageMagick.ImageMagick" "ImageMagick" "optional"
     winget_install "junegunn.fzf" "fzf" "critical"
     winget_install "charmbracelet.gum" "gum" "optional"
 
@@ -172,7 +172,7 @@ install_windows_base_dependencies() {
 
   _windows_install_fallback_pkg "Git" git git git critical
   _windows_install_fallback_pkg "Windows Terminal" wt microsoft-windows-terminal windows-terminal optional || true
-  _windows_install_fallback_pkg "ImageMagick" magick imagemagick imagemagick critical
+  _windows_install_fallback_pkg "ImageMagick" magick imagemagick imagemagick optional
   _windows_install_fallback_pkg "fzf" fzf fzf fzf critical
   _windows_install_fallback_pkg "gum" gum gum gum optional
   if ! has_cmd curl; then
@@ -349,7 +349,42 @@ _install_windows_app() {
 # Instalação de apps selecionados no Windows
 # ═══════════════════════════════════════════════════════════
 
+# windows/configuration.winget: pacotes de dev, Modo de Desenvolvedor, ssh-agent,
+# Terminal-Icons e workloads do VS, de forma declarativa e idempotente.
+# Ligado por padrão; DOTFILES_WINGET_CONFIG=0 (ou --skip=gui) pula.
+apply_winget_configuration() {
+  local cfg="$CONFIG_WINDOWS/configuration.winget"
+  [[ -f "$cfg" ]] || return 0
+  if [[ "${DOTFILES_WINGET_CONFIG:-1}" == "0" ]]; then
+    msg "  ⏭️  configuration.winget pulado (DOTFILES_WINGET_CONFIG=0)"
+    return 0
+  fi
+  if is_truthy "${DRY_RUN:-0}"; then
+    msg "  🔎 (dry-run) winget configure -f windows/configuration.winget"
+    return 0
+  fi
+  if ! has_cmd winget; then
+    record_failure "optional" "winget indisponível: configuration.winget não aplicado"
+    return 1
+  fi
+
+  msg "▶ Aplicando windows/configuration.winget"
+  # Aplicar/validar configuração exige os recursos estendidos do winget.
+  local out
+  if ! out="$(winget configure --enable --disable-interactivity 2>&1)"; then
+    warn "winget configure --enable falhou: ${out##*$'\n'}"
+  fi
+  if winget configure -f "$(cygpath -w "$cfg")" --accept-configuration-agreements --disable-interactivity; then
+    INSTALLED_MISC+=("winget configure: configuration.winget")
+  else
+    record_failure "optional" "winget configure falhou (veja: winget configure list)" "Rode de novo: winget configure -f windows/configuration.winget"
+  fi
+  refresh_windows_path
+}
+
 install_windows_selected_apps() {
+  apply_winget_configuration
+
   if ! has_cmd winget; then
     warn "winget não disponível, tentando fontes alternativas (scoop/choco) quando disponíveis"
   fi
@@ -481,7 +516,7 @@ install_windows_selected_apps() {
       telegram) _install_windows_app telegram telegram "Telegram.TelegramDesktop" "Telegram" ;;
       whatsapp)
         # Só existe na Microsoft Store (o ID WhatsApp.WhatsApp saiu do repo winget).
-        if has_cmd winget && winget install --id 9NKSQGP7F2NH -e --source msstore --accept-source-agreements --accept-package-agreements; then
+        if has_cmd winget && winget install --id 9NKSQGP7F2NH -e --source msstore --accept-source-agreements --accept-package-agreements --disable-interactivity; then
           INSTALLED_MISC+=("msstore: WhatsApp")
         else
           record_failure "optional" "Falha ao instalar WhatsApp pela Microsoft Store (9NKSQGP7F2NH)"
