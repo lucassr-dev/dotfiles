@@ -5,7 +5,6 @@
   "workbench.startupEditor": "newUntitledFile",
   "editor.fontSize": 16,
   "js/ts.suggest.autoImports": true,
-  "js/ts.updateImportsOnFileMove.enabled": "always",
   "editor.rulers": [
     80,
     120
@@ -56,7 +55,7 @@
   "material-icon-theme.languages.associations": {
     "dotenv": "tune"
   },
-  
+  "js/ts.updateImportsOnFileMove.enabled": "always",
   "material-icon-theme.files.associations": {
     "tsconfig.json": "tune",
     "*.webpack.js": "webpack",
@@ -139,7 +138,8 @@
   "terminal.integrated.fontSize": 14,
   "terminal.integrated.fontFamily": "JetBrainsMono Nerd Font",
   "editor.codeActionsOnSave": {
-    "source.fixAll.eslint": "explicit"
+    "source.fixAll.eslint": "explicit",
+    "source.organizeImports": "explicit"
   },
   "editor.semanticHighlighting.enabled": false,
   "breadcrumbs.enabled": true,
@@ -156,6 +156,7 @@
     "**\/.git": true,
     // "node_modules": true
   },
+  "tabnine.experimentalAutoImports": true,
   "gitlens.codeLens.enabled": false,
   "workbench.iconTheme": "material-icon-theme",
   "polacode.transparentBackground": true,
@@ -167,18 +168,45 @@
   "[jsonc]": {
     "editor.defaultFormatter": "vscode.json-language-features"
   },
+  "workbench.editor.untitled.hint": "hidden",
   "workbench.colorTheme": "Min Dark",
   "chat.instructionsFilesLocations": {
     ".github/instructions": true,
     ".claude/rules": true,
     "~/.copilot/instructions": true,
     "~/.claude/rules": true,
-    "/tmp/postman-collections-post-response.instructions.md": true,
-    "/tmp/postman-collections-pre-request.instructions.md": true,
-    "/tmp/postman-folder-post-response.instructions.md": true,
-    "/tmp/postman-folder-pre-request.instructions.md": true,
-    "/tmp/postman-http-request-post-response.instructions.md": true,
-    "/tmp/postman-http-request-pre-request.instructions.md": true
+    "~/AppData/Local/Temp/postman-collections-post-response.instructions.md": true,
+    "~/AppData/Local/Temp/postman-collections-pre-request.instructions.md": true,
+    "~/AppData/Local/Temp/postman-folder-post-response.instructions.md": true,
+    "~/AppData/Local/Temp/postman-folder-pre-request.instructions.md": true,
+    "~/AppData/Local/Temp/postman-http-request-post-response.instructions.md": true,
+    "~/AppData/Local/Temp/postman-http-request-pre-request.instructions.md": true,
+    "C:\\Users\\lucas\\AppData\\Local\\Temp\\postman-collections-post-response.instructions.md": true,
+    "C:\\Users\\lucas\\AppData\\Local\\Temp\\postman-collections-pre-request.instructions.md": true,
+    "C:\\Users\\lucas\\AppData\\Local\\Temp\\postman-folder-post-response.instructions.md": true,
+    "C:\\Users\\lucas\\AppData\\Local\\Temp\\postman-folder-pre-request.instructions.md": true,
+    "C:\\Users\\lucas\\AppData\\Local\\Temp\\postman-http-request-post-response.instructions.md": true,
+    "C:\\Users\\lucas\\AppData\\Local\\Temp\\postman-http-request-pre-request.instructions.md": true,
+    "C:\\Users\\conta\\AppData\\Local\\Temp\\postman-collections-post-response.instructions.md": true,
+    "C:\\Users\\conta\\AppData\\Local\\Temp\\postman-collections-pre-request.instructions.md": true,
+    "C:\\Users\\conta\\AppData\\Local\\Temp\\postman-folder-post-response.instructions.md": true,
+    "C:\\Users\\conta\\AppData\\Local\\Temp\\postman-folder-pre-request.instructions.md": true,
+    "C:\\Users\\conta\\AppData\\Local\\Temp\\postman-http-request-post-response.instructions.md": true,
+    "C:\\Users\\conta\\AppData\\Local\\Temp\\postman-http-request-pre-request.instructions.md": true
   },
-  "workbench.activityBar.location": "top"
+  "docker.extension.enableComposeLanguageServer": false,
+  "security.allowedUNCHosts": [
+    "tsclient"
+  ],
+  "claudeCode.preferredLocation": "panel",
+  "redhat.telemetry.enabled": false,
+  "vs-kubernetes": {
+    "vscode-kubernetes.helm-path-windows": "C:\\Users\\lucas\\.vs-kubernetes\\tools\\helm\\windows-amd64\\helm.exe",
+    "vscode-kubernetes.minikube-path-windows": "C:\\Users\\lucas\\.vs-kubernetes\\tools\\minikube\\windows-amd64\\minikube.exe",
+    "vscode-kubernetes.kubectl-path-windows": "C:\\Users\\lucas\\.vs-kubernetes\\tools\\kubectl\\kubectl.exe"
+  },
+  "js/ts.experimental.useTsgo": true,
+  "git.autofetch": true,
+  "chat.canvases.enabled": true,
+  "claudeCode.hideOnboarding": true
 }
