@@ -1,7 +1,7 @@
 # Yazi Keymap Configuration
 # Vim-like keybindings optimized for development workflow
 
-[manager]
+[mgr]
 
 # Navigation - Vim style
 keymap = [
@@ -199,7 +199,7 @@ keymap = [
   { on = [ "<C-d>" ], run = "arrow 50%", desc = "Move cursor down half page" },
 ]
 
-[completion]
+[cmp]
 
 keymap = [
   { on = [ "<C-c>" ], run = "close", desc = "Cancel completion" },

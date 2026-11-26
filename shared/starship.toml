@@ -1,5 +1,10 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
+# No Windows, os módulos de linguagem chamam node/python pelos shims do mise e
+# passam dos 500 ms padrão, gerando aviso de timeout a cada prompt.
+command_timeout = 1000
+scan_timeout = 30
+
 format = """
 [](red)\
 $os\

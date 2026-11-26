@@ -141,7 +141,7 @@ ask_oh_my_zsh_plugins() {
       "git - ⭐ Aliases para Git (gst, gco, gp, glog, etc)"
       "sudo - ⭐ ESC 2x adiciona sudo ao comando anterior"
       "extract - ⭐ Comando 'x' extrai qualquer arquivo compactado"
-      "z - ⭐ Jump rápido para diretórios frequentes"
+      "z - Jump rápido para diretórios (dispensável com zoxide)"
       "history - Aliases para busca no histórico (h, hs, hsi)"
       "aliases - Comando 'acs' lista todos os aliases"
       "copypath - Copia o path atual para clipboard"
@@ -193,7 +193,7 @@ ask_oh_my_zsh_plugins() {
       "zsh-completions - Completions extras para vários comandos"
       "you-should-use - ⭐ Lembra dos aliases disponíveis"
       "fzf-tab - Usa fzf para completar com Tab"
-      "zsh-autocomplete - Autocomplete avançado com menu interativo"
+      "zsh-autocomplete - Autocomplete com menu (não combine com fzf-tab)"
     )
 
     local selected_external_desc=()

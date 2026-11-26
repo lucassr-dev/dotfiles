@@ -1,0 +1,100 @@
+# Linguagens e language servers do Helix. Este formato ([[language]]) só vale
+# aqui: no config.toml o Helix rejeita o arquivo inteiro por campo desconhecido.
+
+# TypeScript/JavaScript
+[[language]]
+name = "typescript"
+language-servers = ["typescript-language-server", "tailwindcss-ls"]
+formatter = { command = "prettier", args = ["--parser", "typescript"] }
+auto-format = true
+
+[[language]]
+name = "tsx"
+language-servers = ["typescript-language-server", "tailwindcss-ls"]
+formatter = { command = "prettier", args = ["--parser", "typescript"] }
+auto-format = true
+
+[[language]]
+name = "javascript"
+language-servers = ["typescript-language-server", "tailwindcss-ls"]
+formatter = { command = "prettier", args = ["--parser", "babel"] }
+auto-format = true
+
+[[language]]
+name = "jsx"
+language-servers = ["typescript-language-server", "tailwindcss-ls"]
+formatter = { command = "prettier", args = ["--parser", "babel"] }
+auto-format = true
+
+# JSON
+[[language]]
+name = "json"
+formatter = { command = "prettier", args = ["--parser", "json"] }
+auto-format = true
+
+# HTML
+[[language]]
+name = "html"
+language-servers = ["vscode-html-language-server", "tailwindcss-ls"]
+formatter = { command = "prettier", args = ["--parser", "html"] }
+auto-format = true
+
+# CSS/SCSS
+[[language]]
+name = "css"
+language-servers = ["vscode-css-language-server", "tailwindcss-ls"]
+formatter = { command = "prettier", args = ["--parser", "css"] }
+auto-format = true
+
+[[language]]
+name = "scss"
+language-servers = ["vscode-css-language-server", "tailwindcss-ls"]
+formatter = { command = "prettier", args = ["--parser", "scss"] }
+auto-format = true
+
+# Vue
+[[language]]
+name = "vue"
+language-servers = ["vue-language-server", "tailwindcss-ls"]
+formatter = { command = "prettier", args = ["--parser", "vue"] }
+auto-format = true
+
+# Svelte
+[[language]]
+name = "svelte"
+language-servers = ["svelteserver", "tailwindcss-ls"]
+formatter = { command = "prettier", args = ["--parser", "svelte", "--plugin", "prettier-plugin-svelte"] }
+auto-format = true
+
+# Markdown
+[[language]]
+name = "markdown"
+formatter = { command = "prettier", args = ["--parser", "markdown"] }
+auto-format = true
+soft-wrap.enable = true
+
+# YAML
+[[language]]
+name = "yaml"
+formatter = { command = "prettier", args = ["--parser", "yaml"] }
+auto-format = true
+
+# Python
+[[language]]
+name = "python"
+language-servers = ["pyright"]
+formatter = { command = "black", args = ["--quiet", "-"] }
+auto-format = true
+
+# Rust
+[[language]]
+name = "rust"
+language-servers = ["rust-analyzer"]
+auto-format = true
+
+# Go
+[[language]]
+name = "go"
+language-servers = ["gopls"]
+formatter = { command = "gofmt" }
+auto-format = true

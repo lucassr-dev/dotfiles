@@ -48,7 +48,6 @@
 --glob=!.nyc_output/
 
 # IDEs and editors
---glob=!.vscode/
 --glob=!.idea/
 --glob=!.vs/
 --glob=!*.swp
@@ -119,10 +118,8 @@
 # ===== DISPLAY OPTIONS =====
 
 # Maximum number of columns to display
---max-columns=150
 
 # Truncate lines longer than max-columns
---max-columns-preview
 
 # Add colors for different match types
 --colors=path:fg:blue
@@ -139,10 +136,8 @@
 --column
 
 # Sort results by file path
---sort=path
 
 # Use heading format (groups matches by file)
---heading
 
 # Include context lines (0 by default, uncomment to enable)
 # --context=2

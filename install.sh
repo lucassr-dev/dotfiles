@@ -34,7 +34,7 @@ VERBOSE="${VERBOSE:-0}"
 CONFIRM_OVERWRITE="${CONFIRM_OVERWRITE:-0}"
 REMOTE_SCRIPT_STRICT="${REMOTE_SCRIPT_STRICT:-1}"
 REMOTE_SCRIPT_REQUIRE_CHECKSUM="${REMOTE_SCRIPT_REQUIRE_CHECKSUM:-0}"
-REMOTE_SCRIPT_ALLOWLIST="${REMOTE_SCRIPT_ALLOWLIST:-astral.sh,mise.run,sh.rustup.rs,raw.githubusercontent.com,starship.rs,setup.atuin.sh,get.docker.com,ohmyposh.dev,claude.ai}"
+REMOTE_SCRIPT_ALLOWLIST="${REMOTE_SCRIPT_ALLOWLIST:-astral.sh,mise.run,sh.rustup.rs,raw.githubusercontent.com,starship.rs,setup.atuin.sh,get.docker.com,ohmyposh.dev,claude.ai,antigravity.google,github.com}"
 INSTALL_ZSH="${INSTALL_ZSH:-1}"
 INSTALL_FISH="${INSTALL_FISH:-1}"
 INSTALL_NUSHELL="${INSTALL_NUSHELL:-0}"
@@ -1664,12 +1664,12 @@ _build_shared_copy_ops() {
     "COPY_WEZTERM_CONFIG|dir|wezterm|$HOME/.config/wezterm|wezterm/wezterm.lua"
     "COPY_RIPGREP_CONFIG|file|.ripgreprc|$HOME/.ripgreprc|.ripgreprc"
     "COPY_NPM_CONFIG|file|npm/.npmrc|$HOME/.npmrc|npm/.npmrc"
-    "COPY_PNPM_CONFIG|file|pnpm/.pnpmrc|$HOME/.config/pnpm/.pnpmrc|pnpm/.pnpmrc"
+    "COPY_PNPM_CONFIG|file|pnpm/.pnpmrc|$HOME/.config/pnpm/rc|pnpm/.pnpmrc"
     "COPY_YARN_CONFIG|file|yarn/.yarnrc|$HOME/.yarnrc|yarn/.yarnrc"
     "COPY_PIP_CONFIG|file|pip/pip.conf|$HOME/.config/pip/pip.conf|pip/pip.conf"
     "COPY_CARGO_CONFIG|file|cargo/config.toml|$HOME/.cargo/config.toml|cargo/config.toml"
     "COPY_ZED_CONFIG|file|zed/settings.json|$HOME/.config/zed/settings.json|zed/settings.json"
-    "COPY_HELIX_CONFIG|file|helix/config.toml|$HOME/.config/helix/config.toml|helix/config.toml"
+    "COPY_HELIX_CONFIG|dir|helix|$HOME/.config/helix|helix/config.toml"
     "COPY_AIDER_CONFIG|file|aider/.aider.conf.yml|$HOME/.aider.conf.yml|aider/.aider.conf.yml"
     "COPY_DOCKER_CONFIG|file|docker/config.json|$HOME/.docker/config.json|docker/config.json"
     "COPY_DIRENV_CONFIG|file|direnv/.direnvrc|$HOME/.config/direnv/direnvrc|direnv/.direnvrc"
@@ -1680,7 +1680,7 @@ _build_shared_copy_ops() {
     "COPY_TMUX_CONFIG|file|tmux/.tmux.conf|$HOME/.tmux.conf|tmux/.tmux.conf"
   )
 
-  # No Windows estas ferramentas não leem ~/.config: cada uma tem sua pasta em
+  # O pnpm lê a config global de ~/.config/pnpm/rc (Linux), ~/Library/Preferences/pnpm/rc
   # %APPDATA%/%LOCALAPPDATA% (starship, mise e wezterm leem ~/.config e ficam).
   [[ "${TARGET_OS:-}" == "windows" ]] || return 0
   local appdata localappdata i flag type src dest chk
@@ -1694,7 +1694,7 @@ _build_shared_copy_ops() {
       COPY_YAZI_CONFIG)      dest="$appdata/yazi/config" ;;
       COPY_BAT_CONFIG)       dest="$appdata/bat" ;;
       COPY_ALACRITTY_CONFIG) dest="$appdata/alacritty" ;;
-      COPY_HELIX_CONFIG)     dest="$appdata/helix/config.toml" ;;
+      COPY_HELIX_CONFIG)     dest="$appdata/helix" ;;
       COPY_ZED_CONFIG)       dest="$appdata/Zed/settings.json" ;;
       COPY_PIP_CONFIG)       dest="$appdata/pip/pip.ini" ;;
       *) continue ;;

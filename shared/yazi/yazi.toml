@@ -1,7 +1,7 @@
 # Yazi File Manager Configuration
 # Catppuccin Mocha Theme + Vim-like keybindings
 
-[manager]
+[mgr]
 # Layout ratios for panels (parent:current:preview)
 ratio = [1, 4, 3]
 

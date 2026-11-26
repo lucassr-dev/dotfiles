@@ -41,14 +41,14 @@ window-decoration = client
 # Behavior
 # ═══════════════════════════════════════════════════════════
 copy-on-select = true
-clipboard-read = allow
+# ask: com allow, qualquer programa (ate remoto, via OSC 52) le o clipboard
+clipboard-read = ask
 clipboard-write = allow
 confirm-close-surface = false
 
 # ═══════════════════════════════════════════════════════════
 # Performance & Developer Features
 # ═══════════════════════════════════════════════════════════
-scrollback-limit = 20000
 
 # Better rendering for complex Unicode (emojis, icons, box drawing)
 grapheme-width-method = unicode

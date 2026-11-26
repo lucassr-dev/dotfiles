@@ -124,9 +124,14 @@ export_configs() {
     export_file "$HOME/.npmrc" "$CONFIG_SHARED/npm/.npmrc"
   fi
 
-  if [[ -f "$HOME/.config/pnpm/.pnpmrc" ]]; then
+  local pnpm_rc="$HOME/.config/pnpm/rc"
+  case "${TARGET_OS:-}" in
+    macos) pnpm_rc="$HOME/Library/Preferences/pnpm/rc" ;;
+    windows) pnpm_rc="$(win_env_path LOCALAPPDATA "$HOME/AppData/Local")/pnpm/config/rc" ;;
+  esac
+  if [[ -f "$pnpm_rc" ]]; then
     mkdir -p "$CONFIG_SHARED/pnpm"
-    export_file "$HOME/.config/pnpm/.pnpmrc" "$CONFIG_SHARED/pnpm/.pnpmrc"
+    export_file "$pnpm_rc" "$CONFIG_SHARED/pnpm/.pnpmrc"
   fi
 
   if [[ -f "$HOME/.yarnrc" ]]; then

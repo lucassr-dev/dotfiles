@@ -561,3 +561,7 @@ if status is-interactive
     # echo ""
 end
 
+# Completions do carapace (as mesmas em zsh, fish, nushell e pwsh)
+if command -q carapace
+    carapace _carapace | source
+end

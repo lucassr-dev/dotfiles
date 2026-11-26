@@ -11,6 +11,9 @@ if (Test-Path $windowsSsh) {
     $env:GIT_SSH = $windowsSsh
 }
 
+$ripgrepConfig = Join-Path $env:USERPROFILE '.ripgreprc'
+if (Test-Path $ripgrepConfig) { $env:RIPGREP_CONFIG_PATH = $ripgrepConfig }
+
 # O serviço fica automático pelo windows/configuration.winget. Aqui só carrega
 # as chaves id_* quando o agent está vazio (ssh-add -l sai 1): o agent do
 # Windows guarda as chaves entre reboots, então isso roda uma vez, não a cada shell.
@@ -152,6 +155,11 @@ if (Get-Command zoxide -ErrorAction SilentlyContinue) {
 }
 
 Import-Module Terminal-Icons -ErrorAction SilentlyContinue
+
+# Completions do carapace (as mesmas em zsh, fish, nushell e pwsh)
+if (Get-Command carapace -ErrorAction SilentlyContinue) {
+    (& carapace _carapace powershell) | Out-String | Invoke-Expression
+}
 
 <# ---------------------------- Helper Functions ---------------------------- #>
 # Alias tem precedência sobre função no PowerShell: sem remover os nativos

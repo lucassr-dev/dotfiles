@@ -30,9 +30,10 @@
 # crust     = "#11111b"
 
 [flavor]
-use = ""
+dark = ""
+light = ""
 
-[manager]
+[mgr]
 # Border style
 cwd = { fg = "#89b4fa" } # Blue
 
@@ -49,11 +50,6 @@ marker_selected = { fg = "#a6e3a1", bg = "#a6e3a1" } # Green
 marker_copied = { fg = "#f9e2af", bg = "#f9e2af" } # Yellow
 marker_cut = { fg = "#f38ba8", bg = "#f38ba8" } # Red
 
-# Tabs
-tab_active = { fg = "#1e1e2e", bg = "#89b4fa" } # Base on Blue
-tab_inactive = { fg = "#cdd6f4", bg = "#313244" } # Text on Surface0
-tab_width = 1
-
 # Border
 border_symbol = "│"
 border_style = { fg = "#6c7086" } # Overlay0
@@ -62,6 +58,10 @@ border_style = { fg = "#6c7086" } # Overlay0
 count_copied = { fg = "#1e1e2e", bg = "#f9e2af" } # Base on Yellow
 count_cut = { fg = "#1e1e2e", bg = "#f38ba8" } # Base on Red
 count_selected = { fg = "#1e1e2e", bg = "#a6e3a1" } # Base on Green
+
+[tabs]
+active = { fg = "#1e1e2e", bg = "#89b4fa" } # Base on Blue
+inactive = { fg = "#cdd6f4", bg = "#313244" } # Text on Surface0
 
 [status]
 separator_open = ""
@@ -96,7 +96,7 @@ title = { fg = "#cdd6f4" } # Text
 value = { fg = "#f9e2af" } # Yellow
 selected = { reversed = true }
 
-[completion]
+[cmp]
 border = { fg = "#89b4fa" } # Blue
 active = { bg = "#313244" } # Surface0
 inactive = { fg = "#cdd6f4" } # Text

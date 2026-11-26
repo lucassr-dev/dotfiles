@@ -190,21 +190,21 @@ install_selected_ia_tools() {
         ensure_uv
         ensure_spec_kit
         ;;
-      serena)
-        ensure_uv
-        msg "▶ Serena (MCP Server) via uvx"
-        msg "  ℹ️  Executando comando oficial para disponibilizar o Serena..."
-        if ! has_cmd uvx; then
-          warn "Serena requer uvx (vem com o uv). Instale o uv primeiro."
-          record_failure "optional" "uvx nao encontrado - necessario para o Serena"
-          continue
-        fi
-        if uvx --from git+https://github.com/oraios/serena serena start-mcp-server --help; then
-          INSTALLED_MISC+=("serena: uvx (cache)")
-          msg "  💡 Para iniciar o servidor depois:"
-          msg "     uvx --from git+https://github.com/oraios/serena serena start-mcp-server"
+      copilot)
+        msg "▶ GitHub Copilot CLI"
+        if is_truthy "${DRY_RUN:-0}"; then
+          msg "  🔎 (dry-run) instalaria o Copilot CLI (winget no Windows, npm nos demais)"
+        elif [[ "$TARGET_OS" == "windows" ]]; then
+          winget_install "GitHub.Copilot" "GitHub Copilot CLI" optional
+        elif has_cmd npm; then
+          msg "  📦 Instalando Copilot CLI via npm..."
+          if npm i -g @github/copilot; then
+            INSTALLED_MISC+=("copilot: npm")
+          else
+            record_failure "optional" "Falha ao instalar Copilot CLI via npm"
+          fi
         else
-          record_failure "optional" "Falha ao executar Serena via uvx"
+          record_failure "optional" "Copilot CLI requer npm (Node.js): selecione node em Runtimes"
         fi
         ;;
       codex)
@@ -461,33 +461,33 @@ install_selected_ia_tools() {
           warn "Aider requer uv ou pipx. Instale Python e uv primeiro."
         fi
         ;;
-      continue)
-        msg "▶ Continue (Open-source AI Assistant)"
-        msg "  ℹ️  Continue é uma extensão de IDE (VS Code/JetBrains)"
-        msg "     Instale via marketplace do seu editor:"
-        msg "     - VS Code: ext install Continue.continue"
-        msg "     - JetBrains: Plugin Marketplace → Continue"
-        INSTALLED_MISC+=("continue: IDE extension (manual)")
-        ;;
+      # goose virou binário Rust da Agentic AI Foundation (aaif-goose/goose).
+      # O pacote Python goose-ai (uv/pipx) era o legado e saiu.
+      # Doc: https://goose-docs.ai/docs/getting-started/installation
       goose)
-        msg "▶ Goose (AI Agent Framework)"
-        ensure_uv
-        if has_cmd uv; then
-          msg "  📦 Instalando Goose via uv..."
-          if uv tool install goose-ai; then
-            INSTALLED_MISC+=("goose: uv tool")
-          else
-            record_failure "optional" "Falha ao instalar Goose via uv"
-          fi
-        elif has_cmd pipx; then
-          msg "  📦 Instalando Goose via pipx..."
-          if pipx install goose-ai; then
-            INSTALLED_MISC+=("goose: pipx")
-          else
-            record_failure "optional" "Falha ao instalar Goose via pipx"
-          fi
-        else
-          warn "Goose requer uv ou pipx. Instale Python e uv primeiro."
+        msg "▶ goose CLI (Agentic AI Foundation)"
+        if is_truthy "${DRY_RUN:-0}"; then
+          msg "  🔎 (dry-run) instalaria o goose CLI (winget, brew ou script oficial)"
+        elif [[ "$TARGET_OS" == "windows" ]]; then
+          winget_install "AgenticAIFoundation.gooseCLI" "goose CLI" optional
+        elif has_cmd brew; then
+          brew_install_formula block-goose-cli optional
+        elif CONFIGURE=false download_and_run_script "https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh" "goose CLI" "bash"; then
+          INSTALLED_MISC+=("goose: script oficial")
+        fi
+        ;;
+      # Sucessor do Gemini CLI para uso individual (o gemini-cli segue para o
+      # Gemini Code Assist corporativo). Doc: https://antigravity.google/docs/getting-started
+      antigravity-cli)
+        msg "▶ Antigravity CLI (agy)"
+        if is_truthy "${DRY_RUN:-0}"; then
+          msg "  🔎 (dry-run) instalaria o Antigravity CLI (winget, brew cask ou script oficial)"
+        elif [[ "$TARGET_OS" == "windows" ]]; then
+          winget_install "Google.AntigravityCLI" "Antigravity CLI" optional
+        elif [[ "$TARGET_OS" == "macos" ]] && has_cmd brew; then
+          brew_install_cask antigravity-cli optional
+        elif download_and_run_script "https://antigravity.google/cli/install.sh" "Antigravity CLI" "bash"; then
+          INSTALLED_MISC+=("antigravity-cli: script oficial")
         fi
         ;;
       promptfoo)

@@ -31,6 +31,10 @@ init_app_catalog() {
   # CLI Tools
   # ─────────────────────────────────────────────────────────────────────────────
   APP_SOURCES[lazygit]="official:github/jesseduffield/lazygit,brew:lazygit,winget:JesseDuffield.lazygit,scoop:lazygit"
+  APP_SOURCES[lazydocker]="official:github/jesseduffield/lazydocker,brew:lazydocker,winget:JesseDuffield.Lazydocker"
+  # yq do mikefarah. O pacote apt "yq" e outra ferramenta (wrapper Python, outra sintaxe).
+  APP_SOURCES[yq]="brew:yq,snap:yq,winget:MikeFarah.yq"
+  APP_SOURCES[carapace]="brew:carapace,winget:rsteube.Carapace"
   APP_SOURCES[btop]="snap:btop,apt:btop,brew:btop,flatpak:io.github.AstroTechPy.Btop"
   APP_SOURCES[gh]="official:github-cli,apt:gh,brew:gh,winget:GitHub.cli"
   APP_SOURCES[fzf]="official:github/junegunn/fzf,apt:fzf,brew:fzf,winget:junegunn.fzf"
@@ -59,13 +63,11 @@ init_app_catalog() {
   APP_SOURCES[jq]="apt:jq,brew:jq,winget:jqlang.jq"
   APP_SOURCES[age]="apt:age,brew:age,winget:FiloSottile.age"
   APP_SOURCES[direnv]="apt:direnv,brew:direnv,winget:direnv.direnv"
-  APP_SOURCES[bottom]="cargo:bottom,apt:bottom,brew:bottom,winget:Clement.bottom"
   APP_SOURCES[duf]="apt:duf,brew:duf,winget:muesli.duf,cargo:duf"
   APP_SOURCES[gping]="cargo:gping,brew:gping,winget:orf.gping"
   APP_SOURCES[difftastic]="cargo:difftastic,brew:difftastic"
   APP_SOURCES[zellij]="cargo:zellij,brew:zellij"
   APP_SOURCES[xh]="cargo:xh,brew:xh,winget:ducaale.xh"
-  APP_SOURCES[gitui]="cargo:gitui,brew:gitui"
   APP_SOURCES[rclone]="apt:rclone,brew:rclone,winget:Rclone.Rclone"
   APP_SOURCES[broot]="cargo:broot,apt:broot,brew:broot"
   APP_SOURCES[glow]="brew:glow,apt:glow,winget:charmbracelet.glow,pacman:glow"
@@ -253,7 +255,10 @@ _install_via_official() {
 
   case "$source_info" in
     github/jesseduffield/lazygit)
-      _install_lazygit_official "$level"
+      _install_jesseduffield_release lazygit "$level"
+      ;;
+    github/jesseduffield/lazydocker)
+      _install_jesseduffield_release lazydocker "$level"
       ;;
     github/junegunn/fzf)
       install_fzf_latest
@@ -297,16 +302,19 @@ _install_via_official() {
   esac
 }
 
-_install_lazygit_official() {
-  local level="${1:-optional}"
-  [[ "$TARGET_OS" == "macos" ]] && return 1
-  msg "  📦 Instalando lazygit via GitHub Releases..."
+# lazygit e lazydocker (mesmo autor, mesmo padrão de release do goreleaser).
+# Só Linux: o binário baixado é o de Linux; macOS e Windows usam brew/winget.
+_install_jesseduffield_release() {
+  local name="$1"
+  local level="${2:-optional}"
+  [[ "$TARGET_OS" == "macos" || "$TARGET_OS" == "windows" ]] && return 1
+  msg "  📦 Instalando $name via GitHub Releases..."
 
   local version=""
-  version="$(curl -fsSL "https://api.github.com/repos/jesseduffield/lazygit/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' || echo "")"
+  version="$(curl -fsSL "https://api.github.com/repos/jesseduffield/${name}/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' || echo "")"
 
   if [[ -z "$version" ]]; then
-    record_failure "$level" "Falha ao obter versão do lazygit do GitHub"
+    record_failure "$level" "Falha ao obter versão do $name do GitHub"
     return 1
   fi
 
@@ -317,27 +325,27 @@ _install_lazygit_official() {
     *) arch="$(uname -m)" ;;
   esac
 
-  local url="https://github.com/jesseduffield/lazygit/releases/download/v${version}/lazygit_${version}_Linux_${arch}.tar.gz"
+  local url="https://github.com/jesseduffield/${name}/releases/download/v${version}/${name}_${version}_Linux_${arch}.tar.gz"
   local tmp_dir=""
   tmp_dir="$(mktemp -d)"
 
   if ! has_cmd tar; then
-    record_failure "optional" "tar nao encontrado - necessario para extrair o lazygit"
+    record_failure "optional" "tar nao encontrado - necessario para extrair o $name"
     return 1
   fi
-  if curl -fsSL "$url" -o "$tmp_dir/lazygit.tar.gz" && \
-     tar xf "$tmp_dir/lazygit.tar.gz" -C "$tmp_dir" lazygit; then
+  if curl -fsSL "$url" -o "$tmp_dir/$name.tar.gz" && \
+     tar xf "$tmp_dir/$name.tar.gz" -C "$tmp_dir" "$name"; then
     run_with_sudo mkdir -p /usr/local/bin
-    if run_with_sudo cp "$tmp_dir/lazygit" /usr/local/bin/lazygit && \
-       run_with_sudo chmod 755 /usr/local/bin/lazygit; then
-      INSTALLED_MISC+=("lazygit: v${version} (official)")
+    if run_with_sudo cp "$tmp_dir/$name" "/usr/local/bin/$name" && \
+       run_with_sudo chmod 755 "/usr/local/bin/$name"; then
+      INSTALLED_MISC+=("$name: v${version} (official)")
       rm -rf "$tmp_dir" 2>/dev/null || true
       return 0
     fi
   fi
 
   rm -rf "$tmp_dir" 2>/dev/null || true
-  record_failure "$level" "Falha ao instalar lazygit via GitHub"
+  record_failure "$level" "Falha ao instalar $name via GitHub"
   return 1
 }
 

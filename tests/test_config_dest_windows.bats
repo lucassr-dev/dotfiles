@@ -28,7 +28,7 @@ dest_of() {
   [ "$(dest_of COPY_LAZYGIT_CONFIG)" = "/home/teste/AppData/Local/lazygit" ]
   [ "$(dest_of COPY_NVIM_CONFIG)" = "/home/teste/AppData/Local/nvim" ]
   [ "$(dest_of COPY_YAZI_CONFIG)" = "/home/teste/AppData/Roaming/yazi/config" ]
-  [ "$(dest_of COPY_HELIX_CONFIG)" = "/home/teste/AppData/Roaming/helix/config.toml" ]
+  [ "$(dest_of COPY_HELIX_CONFIG)" = "/home/teste/AppData/Roaming/helix" ]
   [ "$(dest_of COPY_ZED_CONFIG)" = "/home/teste/AppData/Roaming/Zed/settings.json" ]
   [ "$(dest_of COPY_PIP_CONFIG)" = "/home/teste/AppData/Roaming/pip/pip.ini" ]
 }

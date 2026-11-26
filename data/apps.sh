@@ -8,10 +8,13 @@ CLI_TOOLS=(
   fd            # find moderno e intuitivo
   delta         # git diff bonito com syntax highlighting
   lazygit       # TUI para Git
+  lazydocker    # TUI para Docker (containers, logs, volumes)
   gh            # GitHub CLI oficial
   jq            # Processador JSON no terminal
+  yq            # Processador YAML/TOML/XML (compose, k8s)
   age           # Criptografia de arquivo, simples e moderna
   direnv        # Carrega env vars por diretório
+  carapace      # Completions iguais em zsh, fish, nushell e pwsh
   btop          # Monitor de recursos (htop++)
   tmux          # Multiplexador de terminal
   atuin         # Histórico de shell sincronizado
@@ -23,13 +26,11 @@ CLI_TOOLS=(
   tokei         # Contador de linhas de código
   hyperfine     # Benchmarking CLI
   mise          # Runtime version manager (node, python, ruby...)
-  bottom        # Monitor de sistema TUI em Rust
   duf           # Visualizador de uso de disco moderno
   gping         # Ping com gráfico em tempo real
   difftastic    # Diff estrutural que entende a linguagem
   zellij        # Multiplexador de terminal moderno
   xh            # Cliente HTTP moderno (alternativa ao curl)
-  gitui         # Interface Git TUI rápida em Rust
   broot         # Navegador de árvore interativo
   glow          # Renderizador de Markdown no terminal
   navi          # Cheatsheets interativos (cargo/brew)
@@ -40,13 +41,13 @@ IA_TOOLS=(
   claude-code  # CLI oficial do Claude (Anthropic)
   aider        # AI pair programming (25K+ GitHub stars)
   codex        # Codex CLI da OpenAI (assistente no terminal)
-  gemini-cli   # CLI oficial do Gemini (Google)
+  copilot      # GitHub Copilot CLI (agente no terminal)
+  antigravity-cli # Antigravity CLI (agy), sucessor do Gemini CLI (Google)
+  gemini-cli   # Gemini CLI (Gemini Code Assist corporativo)
   opencode     # Agente de terminal open-source multi-model
   crush        # Agente de terminal da Charm (multi-model)
-  continue     # Open-source AI assistant para IDEs
-  goose        # AI agent framework (Block/Square)
+  goose        # Agente de IA (Agentic AI Foundation)
   spec-kit     # Spec-driven development (GitHub Spec Kit)
-  serena       # Assistente de código com IA (Language Server)
   ollama       # Runtime LLM local (modelos open-source)
   promptfoo    # Framework de eval/testing para LLMs
   llm          # Chamada de modelo via pipe, para scripts (Simon Willison)

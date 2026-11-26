@@ -1,11 +1,12 @@
 # ═══════════════════════════════════════════════════════════
-# Prompt Setup (Oh My Zsh + P10k ✨ ou Starship 🚀)
+# Prompt Setup (Starship 🚀 ou Oh My Zsh + P10k ✨)
 # Use DEV_PROMPT_ZSH (ou DEV_PROMPT_PROVIDER) para escolher:
-#   oh-my-zsh (default) | starship
+#   starship (default) | oh-my-zsh
 # ═══════════════════════════════════════════════════════════
 export ZSH="$HOME/.oh-my-zsh"
 
-plugins=(git sudo extract z zsh-autosuggestions fast-syntax-highlighting zsh-completions you-should-use fzf-tab zsh-autocomplete)
+# Sem z (o zoxide faz o mesmo) e sem zsh-autocomplete (conflita com o fzf-tab).
+plugins=(git sudo extract zsh-autosuggestions fast-syntax-highlighting zsh-completions you-should-use fzf-tab)
 
 prompt_load_omz_with_p10k() {
   ZSH_THEME="powerlevel10k/powerlevel10k"
@@ -36,7 +37,7 @@ prompt_load_starship() {
   eval "$(starship init zsh)"
 }
 
-_dev_prompt_target="${DEV_PROMPT_ZSH:-${DEV_PROMPT_PROVIDER:-oh-my-zsh}}"
+_dev_prompt_target="${DEV_PROMPT_ZSH:-${DEV_PROMPT_PROVIDER:-starship}}"
 _dev_prompt_target="${_dev_prompt_target:l}"
 
 case "$_dev_prompt_target" in
@@ -78,6 +79,7 @@ alias gl='git log --oneline --graph --all'
 # ═══════════════════════════════════════════════════════════
 export EDITOR=nvim
 export VISUAL=nvim
+[[ -f "$HOME/.ripgreprc" ]] && export RIPGREP_CONFIG_PATH="$HOME/.ripgreprc"
 
 # ═══════════════════════════════════════════════════════════
 # PATH (definido antes dos tools para garantir que mise/fzf funcionem)
@@ -96,9 +98,11 @@ fi
 
 # FZF
 if command -v fzf >/dev/null 2>&1; then
-  # fzf 0.48+ usa --zsh, versões antigas usam scripts separados
-  if fzf --zsh &>/dev/null; then
-    eval "$(fzf --zsh)"
+  # fzf 0.48+ usa --zsh, versões antigas usam scripts separados.
+  # Uma chamada só: testar e depois gerar rodava o fzf duas vezes por shell.
+  _fzf_init="$(fzf --zsh 2>/dev/null)"
+  if [[ -n "$_fzf_init" ]]; then
+    eval "$_fzf_init"
   else
     # Fallback para versões antigas do fzf
     [[ -f /usr/share/doc/fzf/examples/key-bindings.zsh ]] && source /usr/share/doc/fzf/examples/key-bindings.zsh
@@ -117,6 +121,7 @@ if command -v fzf >/dev/null 2>&1; then
     export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
     export FZF_ALT_C_COMMAND="fdfind --type=d --hidden --strip-cwd-prefix --exclude .git"
   fi
+  unset _fzf_init
 fi
 
 # Mise (runtime manager) - gerencia Node.js, Python, Rust, etc
@@ -182,9 +187,7 @@ setopt HIST_IGNORE_SPACE
 zstyle ':completion:*' menu select
 zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
 
-. "$HOME/.atuin/bin/env"
-
-eval "$(atuin init zsh)"
+[[ -f "$HOME/.atuin/bin/env" ]] && . "$HOME/.atuin/bin/env"
 
 # Configuração local/de trabalho, fora do repositório público
 [[ -f "$HOME/.config/zsh/work.zsh" ]] && source "$HOME/.config/zsh/work.zsh"

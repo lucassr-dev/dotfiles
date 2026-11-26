@@ -31,7 +31,7 @@ config_map_carregar() {
     "dir|$HOME/.config/wezterm|$CONFIG_SHARED/wezterm|WezTerm|todos"
     "file|$HOME/.ripgreprc|$CONFIG_SHARED/.ripgreprc|Ripgrep|todos"
     "file|$HOME/.npmrc|$CONFIG_SHARED/npm/.npmrc|npm|todos"
-    "file|$HOME/.config/pnpm/.pnpmrc|$CONFIG_SHARED/pnpm/.pnpmrc|pnpm|todos"
+    "file|$HOME/.config/pnpm/rc|$CONFIG_SHARED/pnpm/.pnpmrc|pnpm|todos"
     "file|$HOME/.yarnrc|$CONFIG_SHARED/yarn/.yarnrc|Yarn|todos"
     "file|$HOME/.config/pip/pip.conf|$CONFIG_SHARED/pip/pip.conf|pip|todos"
     "file|$HOME/.cargo/config.toml|$CONFIG_SHARED/cargo/config.toml|Cargo|todos"
