@@ -73,9 +73,7 @@ export_configs() {
     [[ -f "$HOME/.gitconfig-work" ]] && export_file "$HOME/.gitconfig-work" "$export_git_dir/.gitconfig-work"
   fi
 
-  if [[ -d "$HOME/.config/nvim" ]]; then
-    export_dir "$HOME/.config/nvim" "$CONFIG_SHARED/nvim"
-  fi
+  export_dir "$HOME/.config/nvim" "$CONFIG_SHARED/nvim"
 
   if [[ -f "$HOME/.tmux.conf" ]]; then
     export_file "$HOME/.tmux.conf" "$CONFIG_SHARED/tmux/.tmux.conf"
@@ -90,29 +88,20 @@ export_configs() {
 
   msg "▶ Exportando configurações de ferramentas CLI"
 
-  if [[ -f "$HOME/.config/lazygit/config.yml" ]]; then
-    export_dir "$HOME/.config/lazygit" "$CONFIG_SHARED/lazygit"
-  fi
-
-  if [[ -d "$HOME/.config/yazi" ]]; then
-    export_dir "$HOME/.config/yazi" "$CONFIG_SHARED/yazi"
-  fi
+  export_dir "$HOME/.config/lazygit" "$CONFIG_SHARED/lazygit"
+  export_dir "$HOME/.config/yazi" "$CONFIG_SHARED/yazi"
 
   if [[ -f "$HOME/.config/btop/btop.conf" ]]; then
     export_dir "$HOME/.config/btop" "$CONFIG_SHARED/btop"
   fi
 
-  if [[ -f "$HOME/.config/bat/config" ]]; then
-    export_file "$HOME/.config/bat/config" "$CONFIG_SHARED/bat/config"
-  fi
+  export_file "$HOME/.config/bat/config" "$CONFIG_SHARED/bat/config"
 
   if [[ -f "$HOME/.config/kitty/kitty.conf" ]]; then
     export_dir "$HOME/.config/kitty" "$CONFIG_SHARED/kitty"
   fi
 
-  if [[ -f "$HOME/.config/alacritty/alacritty.toml" ]]; then
-    export_dir "$HOME/.config/alacritty" "$CONFIG_SHARED/alacritty"
-  fi
+  export_dir "$HOME/.config/alacritty" "$CONFIG_SHARED/alacritty"
 
   if [[ -f "$HOME/.config/wezterm/wezterm.lua" ]]; then
     export_dir "$HOME/.config/wezterm" "$CONFIG_SHARED/wezterm"
@@ -126,34 +115,22 @@ export_configs() {
     export_file "$HOME/.npmrc" "$CONFIG_SHARED/npm/.npmrc"
   fi
 
-  local pnpm_rc="$HOME/.config/pnpm/rc"
-  case "${TARGET_OS:-}" in
-    macos) pnpm_rc="$HOME/Library/Preferences/pnpm/rc" ;;
-    windows) pnpm_rc="$(win_env_path LOCALAPPDATA "$HOME/AppData/Local")/pnpm/config/rc" ;;
-  esac
-  if [[ -f "$pnpm_rc" ]]; then
-    export_file "$pnpm_rc" "$CONFIG_SHARED/pnpm/.pnpmrc"
-  fi
+  export_file "$HOME/.config/pnpm/rc" "$CONFIG_SHARED/pnpm/.pnpmrc"
 
   if [[ -f "$HOME/.yarnrc" ]]; then
     export_file "$HOME/.yarnrc" "$CONFIG_SHARED/yarn/.yarnrc"
   fi
 
-  if [[ -f "$HOME/.config/pip/pip.conf" ]]; then
-    export_file "$HOME/.config/pip/pip.conf" "$CONFIG_SHARED/pip/pip.conf"
-  fi
+  export_file "$HOME/.config/pip/pip.conf" "$CONFIG_SHARED/pip/pip.conf"
 
   if [[ -f "$HOME/.cargo/config.toml" ]]; then
     export_file "$HOME/.cargo/config.toml" "$CONFIG_SHARED/cargo/config.toml"
   fi
 
-  if [[ -f "$HOME/.config/zed/settings.json" ]]; then
-    export_file "$HOME/.config/zed/settings.json" "$CONFIG_SHARED/zed/settings.json"
-  fi
+  export_file "$HOME/.config/zed/settings.json" "$CONFIG_SHARED/zed/settings.json"
 
-  if [[ -f "$HOME/.config/helix/config.toml" ]]; then
-    export_file "$HOME/.config/helix/config.toml" "$CONFIG_SHARED/helix/config.toml"
-  fi
+  export_file "$HOME/.config/helix/config.toml" "$CONFIG_SHARED/helix/config.toml"
+  export_file "$HOME/.config/helix/languages.toml" "$CONFIG_SHARED/helix/languages.toml"
 
   if [[ -f "$HOME/.aider.conf.yml" ]]; then
     export_file "$HOME/.aider.conf.yml" "$CONFIG_SHARED/aider/.aider.conf.yml"

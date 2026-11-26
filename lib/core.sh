@@ -36,6 +36,40 @@ win_env_path() {
   fi
 }
 
+# Onde cada ferramenta lê a config em cada SO. Recebe o caminho do Linux
+# ($HOME/.config/...) e devolve o do SO alvo; install, export, doctor e diff
+# passam todos por aqui. O que não está na tabela fica igual: starship, mise
+# e wezterm leem ~/.config também no Windows.
+config_path_os() {
+  local caminho="$1" os="${2:-${TARGET_OS:-linux}}"
+  local cfg="$HOME/.config"
+  case "$os" in
+    windows)
+      local roaming localapp
+      roaming="$(win_env_path APPDATA "$HOME/AppData/Roaming")"
+      localapp="$(win_env_path LOCALAPPDATA "$HOME/AppData/Local")"
+      case "$caminho" in
+        "$cfg/lazygit"|"$cfg/lazygit/"*) printf '%s\n' "$localapp/${caminho#"$cfg/"}" ;;
+        "$cfg/nvim"|"$cfg/nvim/"*)       printf '%s\n' "$localapp/${caminho#"$cfg/"}" ;;
+        "$cfg/yazi"|"$cfg/yazi/"*)       printf '%s\n' "$roaming/yazi/config${caminho#"$cfg/yazi"}" ;;
+        "$cfg/bat"|"$cfg/bat/"*|"$cfg/alacritty"|"$cfg/alacritty/"*|"$cfg/helix"|"$cfg/helix/"*)
+                                         printf '%s\n' "$roaming/${caminho#"$cfg/"}" ;;
+        "$cfg/zed"|"$cfg/zed/"*)         printf '%s\n' "$roaming/Zed${caminho#"$cfg/zed"}" ;;
+        "$cfg/pip/pip.conf")             printf '%s\n' "$roaming/pip/pip.ini" ;;
+        "$cfg/pnpm/rc")                  printf '%s\n' "$localapp/pnpm/config/rc" ;;
+        *)                               printf '%s\n' "$caminho" ;;
+      esac
+      ;;
+    macos)
+      case "$caminho" in
+        "$cfg/pnpm/rc") printf '%s\n' "$HOME/Library/Preferences/pnpm/rc" ;;
+        *)              printf '%s\n' "$caminho" ;;
+      esac
+      ;;
+    *) printf '%s\n' "$caminho" ;;
+  esac
+}
+
 warn() {
   msg "  ⚠️ $1"
 }

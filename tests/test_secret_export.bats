@@ -18,6 +18,7 @@ setup() {
   warn() { :; }
   record_failure() { :; }
   has_cmd() { command -v "$1" >/dev/null 2>&1; }
+  config_path_os() { printf '%s\n' "$1"; }
   # shellcheck disable=SC1091
   source "$REPO_ROOT/lib/fileops.sh"
   FAKE="$(mktemp -d)"

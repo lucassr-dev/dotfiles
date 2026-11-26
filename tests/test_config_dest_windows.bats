@@ -5,6 +5,7 @@
 
 setup() {
   REPO_ROOT="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
+  source "$REPO_ROOT/lib/core.sh"
   eval "$(awk '/^_build_shared_copy_ops\(\) \{/{d=1} d{print} d && /^\}/{exit}' "$REPO_ROOT/install.sh")"
   win_env_path() { printf '%s\n' "${2:-}"; }
   HOME="/home/teste"
@@ -38,4 +39,23 @@ dest_of() {
   [ "$(dest_of COPY_STARSHIP_CONFIG)" = "/home/teste/.config/starship.toml" ]
   [ "$(dest_of COPY_MISE_CONFIG)" = "/home/teste/.config/mise" ]
   [ "$(dest_of COPY_WEZTERM_CONFIG)" = "/home/teste/.config/wezterm" ]
+}
+
+@test "pnpm vai para onde cada SO lê a config global" {
+  TARGET_OS=linux _build_shared_copy_ops
+  [ "$(dest_of COPY_PNPM_CONFIG)" = "/home/teste/.config/pnpm/rc" ]
+  TARGET_OS=macos _build_shared_copy_ops
+  [ "$(dest_of COPY_PNPM_CONFIG)" = "/home/teste/Library/Preferences/pnpm/rc" ]
+  TARGET_OS=windows _build_shared_copy_ops
+  [ "$(dest_of COPY_PNPM_CONFIG)" = "/home/teste/AppData/Local/pnpm/config/rc" ]
+}
+
+@test "doctor e diff comparam o caminho do Windows, não o ~/.config" {
+  CONFIG_SHARED=/repo/shared CONFIG_LINUX=/repo/linux CONFIG_MACOS=/repo/macos
+  source "$REPO_ROOT/data/config_map.sh"
+  run config_map_do_os windows
+  [[ "$output" == *"dir|/home/teste/AppData/Local/lazygit|/repo/shared/lazygit|"* ]]
+  [[ "$output" == *"file|/home/teste/AppData/Roaming/pip/pip.ini|"* ]]
+  [[ "$output" == *"file|/home/teste/AppData/Roaming/helix/languages.toml|"* ]]
+  [[ "$output" != *"/home/teste/.config/lazygit"* ]]
 }

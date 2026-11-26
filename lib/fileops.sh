@@ -253,8 +253,11 @@ _secret_export_allowed() {
   return 1
 }
 
+# src chega no caminho do Linux e é traduzido para o do SO alvo, então o
+# export_configs escreve cada ferramenta uma vez só, igual em todo sistema.
 export_dir() {
-  local src="$1"
+  local src
+  src="$(config_path_os "$1")"
   local dest="$2"
   [[ -d "$src" ]] || return
   msg "  📤 $src -> $dest"
@@ -278,7 +281,8 @@ export_dir() {
 }
 
 export_file() {
-  local src="$1"
+  local src
+  src="$(config_path_os "$1")"
   local dest="$2"
   [[ -f "$src" ]] || return
   if _files_identical "$src" "$dest"; then

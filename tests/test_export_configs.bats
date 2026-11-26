@@ -125,14 +125,14 @@ _exportar() {
   [ -f "$REPO_FALSO/shared/.ssh/id_ed25519_teste" ]
 }
 
-@test "o mapa tem 33 pares -- adicionar um sem atualizar a tabela falha aqui" {
+@test "o mapa tem 34 pares -- adicionar um sem atualizar a tabela falha aqui" {
   # Guarda para a extracao do mapa declarativo: se este numero mudar sem que
   # a tabela mude junto, o par novo ficaria de fora do doctor e do diff.
   local pares
   pares=$(awk '/^export_configs\(\)/,/^}/' "$REPO_ROOT/lib/export.sh" \
     | grep -cE 'export_(file|dir) "')
-  if [ "$pares" -ne 33 ]; then
-    echo "export_configs tem $pares pares, a tabela conhece 33" >&2
+  if [ "$pares" -ne 34 ]; then
+    echo "export_configs tem $pares pares, a tabela conhece 34" >&2
     return 1
   fi
 }

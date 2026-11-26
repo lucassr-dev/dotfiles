@@ -30,10 +30,10 @@ _com_mapa() {
   "
 }
 
-@test "a tabela carrega e tem 32 entradas" {
+@test "a tabela carrega e tem 33 entradas" {
   run _com_mapa 'config_map_carregar; echo "${#CONFIG_MAP[@]}"'
   [ "$status" -eq 0 ]
-  [ "$output" -eq 32 ]
+  [ "$output" -eq 33 ]
 }
 
 @test "toda entrada tem os cinco campos" {

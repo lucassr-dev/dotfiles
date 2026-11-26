@@ -1691,26 +1691,12 @@ _build_shared_copy_ops() {
     "COPY_TMUX_CONFIG|file|tmux/.tmux.conf|$HOME/.tmux.conf|tmux/.tmux.conf"
   )
 
-  # O pnpm lê a config global de ~/.config/pnpm/rc (Linux), ~/Library/Preferences/pnpm/rc
-  # %APPDATA%/%LOCALAPPDATA% (starship, mise e wezterm leem ~/.config e ficam).
-  [[ "${TARGET_OS:-}" == "windows" ]] || return 0
-  local appdata localappdata i flag type src dest chk
-  appdata="$(win_env_path APPDATA "$HOME/AppData/Roaming")"
-  localappdata="$(win_env_path LOCALAPPDATA "$HOME/AppData/Local")"
+  # Destino de cada ferramenta no SO alvo (AppData no Windows, Library no
+  # macOS): a tabela é config_path_os, a mesma que export, doctor e diff usam.
+  local i flag type src dest chk
   for i in "${!SHARED_COPY_OPS[@]}"; do
     IFS='|' read -r flag type src dest chk <<< "${SHARED_COPY_OPS[$i]}"
-    case "$flag" in
-      COPY_LAZYGIT_CONFIG)   dest="$localappdata/lazygit" ;;
-      COPY_NVIM_CONFIG)      dest="$localappdata/nvim" ;;
-      COPY_YAZI_CONFIG)      dest="$appdata/yazi/config" ;;
-      COPY_BAT_CONFIG)       dest="$appdata/bat" ;;
-      COPY_ALACRITTY_CONFIG) dest="$appdata/alacritty" ;;
-      COPY_HELIX_CONFIG)     dest="$appdata/helix" ;;
-      COPY_ZED_CONFIG)       dest="$appdata/Zed/settings.json" ;;
-      COPY_PIP_CONFIG)       dest="$appdata/pip/pip.ini" ;;
-      *) continue ;;
-    esac
-    SHARED_COPY_OPS[i]="$flag|$type|$src|$dest|$chk"
+    SHARED_COPY_OPS[i]="$flag|$type|$src|$(config_path_os "$dest")|$chk"
   done
 }
 

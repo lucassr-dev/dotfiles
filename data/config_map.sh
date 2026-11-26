@@ -37,6 +37,7 @@ config_map_carregar() {
     "file|$HOME/.cargo/config.toml|$CONFIG_SHARED/cargo/config.toml|Cargo|todos"
     "file|$HOME/.config/zed/settings.json|$CONFIG_SHARED/zed/settings.json|Zed|todos"
     "file|$HOME/.config/helix/config.toml|$CONFIG_SHARED/helix/config.toml|Helix|todos"
+    "file|$HOME/.config/helix/languages.toml|$CONFIG_SHARED/helix/languages.toml|Helix linguagens|todos"
     "file|$HOME/.aider.conf.yml|$CONFIG_SHARED/aider/.aider.conf.yml|Aider|todos"
     "file|$HOME/.claude/CLAUDE.md|$CONFIG_SHARED/claude/CLAUDE.md|Claude Code|todos"
     "file|$HOME/.claude/RTK.md|$CONFIG_SHARED/claude/RTK.md|Claude Code RTK|todos"
@@ -61,13 +62,16 @@ config_map_skills() {
   done
 }
 
-# So o Ghostty diverge hoje: no macOS mora em Library/Application Support.
+# Filtra pela coluna os (Ghostty tem uma linha por sistema) e traduz o
+# caminho do sistema com config_path_os (AppData no Windows, Library no macOS).
 config_map_do_os() {
   local alvo="${1:-${TARGET_OS:-linux}}"
-  local entrada os
+  local entrada os tipo sistema resto
   config_map_carregar
   for entrada in "${CONFIG_MAP[@]}"; do
     os="${entrada##*|}"
-    [[ "$os" == "todos" || "$os" == "$alvo" ]] && printf '%s\n' "$entrada"
+    [[ "$os" == "todos" || "$os" == "$alvo" ]] || continue
+    IFS='|' read -r tipo sistema resto <<< "$entrada"
+    printf '%s|%s|%s\n' "$tipo" "$(config_path_os "$sistema" "$alvo")" "$resto"
   done
 }
