@@ -497,6 +497,10 @@ EOF
 # Alternar automaticamente entre contas pessoal e trabalho
 # ════════════════════════════════════════════════════════════════
 
+# Conta pessoal como padrão em qualquer pasta; os includeIf abaixo sobrescrevem
+[include]
+    path = ~/.gitconfig-personal
+
 EOF
 
   for dir in "${GIT_PERSONAL_DIRS[@]}"; do
@@ -565,24 +569,29 @@ EOF
 [pull]
     rebase = false
 
+[fetch]
+    prune = true
+
 # ════════════════════════════════════════════════════════════════
 # Outras configurações úteis
 # ════════════════════════════════════════════════════════════════
 [init]
     defaultBranch = main
-
-[credential]
-    helper = cache --timeout=3600
 EOF
 
-  # Windows: adicionar credential manager-core (Git Credential Manager)
   if [[ "${TARGET_OS:-}" == "windows" ]]; then
     cat >> "$gitconfig" << 'EOF_WIN'
 
 [credential]
-    helper = manager-core
+    helper = manager
 EOF_WIN
-    msg "  ℹ️  Credential helper: manager-core (Windows)"
+    msg "  ℹ️  Credential helper: manager (Git Credential Manager)"
+  else
+    cat >> "$gitconfig" << 'EOF_UNIX'
+
+[credential]
+    helper = cache --timeout=3600
+EOF_UNIX
   fi
 
   msg "  ✅ Criado: ~/.gitconfig"
