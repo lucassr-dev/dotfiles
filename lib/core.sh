@@ -22,6 +22,20 @@ msg() {
   printf '%b\n' "$1"
 }
 
+# Variavel de caminho do Windows (APPDATA, LOCALAPPDATA, USERPROFILE) no formato
+# do Git Bash (/c/...). Com barras invertidas, o printf '%b' de msg interpreta
+# \U, \n e \t do caminho e corrompe a saida. Sem a variavel, devolve o padrao.
+win_env_path() {
+  local val="${!1:-}"
+  if [[ -z "$val" ]]; then
+    printf '%s\n' "${2:-}"
+  elif command -v cygpath >/dev/null 2>&1; then
+    cygpath -u "$val"
+  else
+    printf '%s\n' "$val"
+  fi
+}
+
 warn() {
   msg "  ⚠️ $1"
 }

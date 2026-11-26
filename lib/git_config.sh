@@ -74,21 +74,39 @@ _git_load_static_defaults() {
 
 # Sanitiza path de diretório para uso em gitdir includeIf
 # Remove caracteres perigosos que poderiam injetar diretivas git config
+# O ~ fica sem expandir: o git o expande sozinho nos 3 sistemas. Expandir no
+# Git Bash gravava /c/Users/..., formato que o git.exe nativo nunca casa.
 _sanitize_gitdir() {
   local dir="$1"
-  # Expandir ~ para $HOME
-  dir="${dir/#\~/$HOME}"
+  [[ "$dir" == "$HOME" ]] && dir="~"
+  [[ "$dir" == "$HOME"/* ]] && dir="~/${dir#"$HOME"/}"
   # Rejeitar paths com caracteres que quebram git config
   if [[ "$dir" =~ [\"\'\`\$\;\\] ]]; then
     warn "Diretório rejeitado (caracteres inválidos): $dir"
     return 1
   fi
-  # Rejeitar paths que não começam com /
+  if [[ "$dir" == "~" || "$dir" == "~/"* ]]; then
+    echo "$dir"
+    return 0
+  fi
   if [[ "$dir" != /* ]]; then
     warn "Diretório deve ser absoluto ou começar com ~: $dir"
     return 1
   fi
+  if [[ "${TARGET_OS:-}" == "windows" ]] && command -v cygpath >/dev/null 2>&1; then
+    dir="$(cygpath -m "$dir")"
+  fi
   echo "$dir"
+}
+
+# Editores gráficos devolvem o controle na hora; sem a flag de espera o git
+# recebe a mensagem vazia e aborta o commit.
+_git_editor_command() {
+  case "$1" in
+    code|code-insiders|cursor|windsurf|codium|zed) echo "$1 --wait" ;;
+    subl) echo "subl -w" ;;
+    *) echo "$1" ;;
+  esac
 }
 
 _find_ssh_keys() {
@@ -452,6 +470,14 @@ EOF
     fi
 
     msg "  ✅ Criado: ~/.gitconfig-personal"
+
+    # Só a identidade vale em qualquer pasta. O sshCommand da conta pessoal
+    # fica restrito aos includeIf, senão força a chave pessoal em todo remoto.
+    cat > "$HOME/.gitconfig-identity" << EOF
+[user]
+    name = $GIT_PERSONAL_NAME
+    email = $GIT_PERSONAL_EMAIL
+EOF
   fi
 
   local gitconfig_work="$HOME/.gitconfig-work"
@@ -497,9 +523,9 @@ EOF
 # Alternar automaticamente entre contas pessoal e trabalho
 # ════════════════════════════════════════════════════════════════
 
-# Conta pessoal como padrão em qualquer pasta; os includeIf abaixo sobrescrevem
+# Identidade pessoal como padrão em qualquer pasta; os includeIf abaixo sobrescrevem
 [include]
-    path = ~/.gitconfig-personal
+    path = ~/.gitconfig-identity
 
 EOF
 
@@ -507,7 +533,7 @@ EOF
     local safe_dir
     safe_dir="$(_sanitize_gitdir "$dir")" || continue
     {
-      echo "[includeIf \"gitdir:${safe_dir}/\"]"
+      echo "[includeIf \"gitdir/i:${safe_dir}/\"]"
       echo "    path = ~/.gitconfig-personal"
       echo ""
     } >> "$gitconfig"
@@ -517,11 +543,18 @@ EOF
     local safe_dir
     safe_dir="$(_sanitize_gitdir "$dir")" || continue
     {
-      echo "[includeIf \"gitdir:${safe_dir}/\"]"
+      echo "[includeIf \"gitdir/i:${safe_dir}/\"]"
       echo "    path = ~/.gitconfig-work"
       echo ""
     } >> "$gitconfig"
   done
+
+  local editor_cmd pager="$GIT_PAGER"
+  editor_cmd="$(_git_editor_command "$GIT_EDITOR")"
+  if [[ "$pager" == "delta" ]] && ! has_cmd delta; then
+    warn "  ⚠️  delta não encontrado — usando less como pager do git"
+    pager="less"
+  fi
 
   cat >> "$gitconfig" << EOF
 # ════════════════════════════════════════════════════════════════
@@ -541,17 +574,8 @@ EOF
 # Configurações de diff e merge
 # ════════════════════════════════════════════════════════════════
 [core]
-    editor = $GIT_EDITOR
-    pager = $GIT_PAGER
-
-[interactive]
-    diffFilter = delta --color-only
-
-[delta]
-    navigate = true
-    light = false
-    side-by-side = true
-    line-numbers = true
+    editor = $editor_cmd
+    pager = $pager
 
 [merge]
     conflictstyle = diff3
@@ -578,6 +602,20 @@ EOF
 [init]
     defaultBranch = main
 EOF
+
+  if [[ "$pager" == "delta" ]]; then
+    cat >> "$gitconfig" << 'EOF_DELTA'
+
+[interactive]
+    diffFilter = delta --color-only
+
+[delta]
+    navigate = true
+    light = false
+    side-by-side = true
+    line-numbers = true
+EOF_DELTA
+  fi
 
   if [[ "${TARGET_OS:-}" == "windows" ]]; then
     cat >> "$gitconfig" << 'EOF_WIN'

@@ -109,6 +109,11 @@ _state_file_is_secure() {
   [[ -f "$file" ]] || return 1
   [[ -O "$file" ]] || return 1
 
+  # NTFS nao tem bits de grupo/outro: no Git Bash/Cygwin o chmod 600 aparece
+  # como 644 e a checagem abaixo recusaria todo checkpoint. O dono (-O) acima
+  # continua valendo como barreira.
+  case "${OSTYPE:-}" in msys*|cygwin*) return 0 ;; esac
+
   local perm=""
   if command -v stat >/dev/null 2>&1; then
     perm="$(stat -c '%a' "$file" 2>/dev/null || stat -f '%Lp' "$file" 2>/dev/null || true)"

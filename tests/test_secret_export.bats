@@ -47,6 +47,36 @@ teardown() {
   [ "$status" -eq 0 ]
 }
 
+@test "variavel de ambiente em maiusculas e reconhecida como segredo" {
+  printf 'export GITHUB_TOKEN=ghp_aAbBcCdDeEfFgGhHiIjJkKlLmMnNoOpP\n' > "$FAKE/zshrc"
+  run _looks_like_secret "$FAKE/zshrc"
+  [ "$status" -eq 0 ]
+}
+
+@test "api key em maiusculas e reconhecida como segredo" {
+  printf 'ANTHROPIC_API_KEY=sk-ant-aAbBcCdDeEfFgGhHiIjJ\n' > "$FAKE/env"
+  run _looks_like_secret "$FAKE/env"
+  [ "$status" -eq 0 ]
+}
+
+@test "token em JSON e reconhecido como segredo" {
+  printf '{\n  "token": "aAbBcCdDeEfFgGhHiIjJkKlL"\n}\n' > "$FAKE/settings.json"
+  run _looks_like_secret "$FAKE/settings.json"
+  [ "$status" -eq 0 ]
+}
+
+@test "variavel do PowerShell com segredo e reconhecida" {
+  printf '$env:OPENAI_API_KEY = "sk-proj-aAbBcCdDeEfFgGhH"\n' > "$FAKE/profile.ps1"
+  run _looks_like_secret "$FAKE/profile.ps1"
+  [ "$status" -eq 0 ]
+}
+
+@test "config de editor com 'token' no nome nao e segredo" {
+  printf '{\n  "editor.tokenColorCustomizations": {\n    "comments": "#6c7086"\n  },\n  "max_tokens": 4096\n}\n' > "$FAKE/vscode.json"
+  run _looks_like_secret "$FAKE/vscode.json"
+  [ "$status" -eq 1 ]
+}
+
 @test "config comum nao e confundida com segredo" {
   printf 'set -g mouse on\nset -g history-limit 10000\n' > "$FAKE/tmux.conf"
   run _looks_like_secret "$FAKE/tmux.conf"

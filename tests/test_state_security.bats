@@ -44,6 +44,7 @@ teardown() {
 }
 
 @test "arquivo 644 e recusado" {
+  case "${OSTYPE:-}" in msys*|cygwin*) skip "NTFS nao tem bits de grupo/outro; no Windows so o dono e checado" ;; esac
   local f="$FAKE_HOME/checkpoint_644"
   echo "CHECKPOINT_STAGE=x" > "$f"
   chmod 644 "$f"
@@ -56,6 +57,7 @@ teardown() {
 }
 
 @test "arquivo 660 e recusado" {
+  case "${OSTYPE:-}" in msys*|cygwin*) skip "NTFS nao tem bits de grupo/outro; no Windows so o dono e checado" ;; esac
   local f="$FAKE_HOME/checkpoint_660"
   echo "CHECKPOINT_STAGE=x" > "$f"
   chmod 660 "$f"
@@ -76,6 +78,7 @@ teardown() {
 }
 
 @test "checkpoint_load de arquivo inseguro nao executa o conteudo" {
+  case "${OSTYPE:-}" in msys*|cygwin*) skip "NTFS nao tem bits de grupo/outro; no Windows so o dono e checado" ;; esac
   local marker="$FAKE_HOME/nao-deveria-existir"
   cat > "$CHECKPOINT_FILE" <<EOF
 touch "$marker"

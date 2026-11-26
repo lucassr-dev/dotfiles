@@ -24,11 +24,15 @@ _show_diff() {
 
 backup_if_exists() {
   local path="$1"
-  if [[ -e "$path" ]] && [[ "$MODE" == "install" ]]; then
-    local base_name=""
-    base_name="$(basename "$path")"
+  if [[ -e "$path" ]] && [[ "$MODE" == "install" || "$MODE" == "sync" ]]; then
+    # Espelha o caminho relativo ao HOME: só o nome do arquivo fazia o
+    # settings.json do Windows Terminal sobrescrever o backup do VS Code.
+    local rel="${path#"$HOME"/}"
+    rel="${rel#/}"
+    rel="${rel//:/}"
     _ensure_backup_dir
-    local backup_path="$BACKUP_DIR/$base_name"
+    local backup_path="$BACKUP_DIR/$rel"
+    mkdir -p "$(dirname "$backup_path")"
     msg "  💾 Backup: $path -> $backup_path"
     if ! cp -a "$path" "$backup_path" 2>/dev/null && ! cp -R "$path" "$backup_path" 2>/dev/null; then
       record_failure "critical" "Falha ao fazer backup de: $path" "Verifique permissões e espaço em disco"
@@ -173,7 +177,7 @@ _looks_like_secret() {
   local file="$1"
   [[ -f "$file" ]] || return 1
   head -c 4096 "$file" 2>/dev/null | grep -qE -- "-----BEGIN ([A-Z]+ )?PRIVATE KEY-----" && return 0
-  head -c 8192 "$file" 2>/dev/null | grep -qE "(_authToken|_auth|_password|api[-_]?key|password|secret|token)[[:space:]]*[:=][[:space:]]*[\"']?[A-Za-z0-9_./+-]{16,}" && return 0
+  head -c 8192 "$file" 2>/dev/null | grep -qiE "(_authToken|_auth|_password|api[-_]?key|password|secret|token)[\"']?[[:space:]]*[:=][[:space:]]*[\"']?[A-Za-z0-9_./+-]{16,}" && return 0
   return 1
 }
 
@@ -346,10 +350,8 @@ copy_vscode_settings() {
       fi
       ;;
     windows)
-      local base="${APPDATA:-}"
-      if [[ -z "$base" ]]; then
-        base="$HOME/AppData/Roaming"
-      fi
+      local base
+      base="$(win_env_path APPDATA "$HOME/AppData/Roaming")"
       if [[ -n "$base" ]]; then
         copy_file "$settings_file" "$base/Code/User/settings.json"
         if [[ -d "$base/Code - Insiders/User" ]]; then
@@ -372,7 +374,8 @@ export_vscode_settings() {
       src="$HOME/.config/Code/User/settings.json"
       ;;
     windows)
-      local base="${APPDATA:-$HOME/AppData/Roaming}"
+      local base
+      base="$(win_env_path APPDATA "$HOME/AppData/Roaming")"
       src="$base/Code/User/settings.json"
       ;;
   esac

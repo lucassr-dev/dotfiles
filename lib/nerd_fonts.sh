@@ -114,7 +114,7 @@ get_fonts_dir() {
       echo "$HOME/Library/Fonts"
       ;;
     windows)
-      echo "$LOCALAPPDATA/Microsoft/Windows/Fonts"
+      echo "$(win_env_path LOCALAPPDATA "$HOME/AppData/Local")/Microsoft/Windows/Fonts"
       ;;
     *)
       echo "$HOME/.fonts"
@@ -219,6 +219,48 @@ download_and_install_font() {
   return 0
 }
 
+# Fonte copiada para %LOCALAPPDATA%\Microsoft\Windows\Fonts só carrega se tiver
+# um valor em HKCU\...\Fonts apontando para o arquivo. Sem isso o Windows
+# Terminal cai na fonte padrão e os ícones do Starship/eza saem quebrados.
+# Pula arquivos que já têm entrada (fontes instaladas pelo próprio Windows).
+# DOTFILES_FONT_REG_KEY existe para o teste não tocar no registro real.
+register_windows_fonts() {
+  if is_truthy "${DRY_RUN:-0}"; then
+    msg "  🔎 (dry-run) registraria as fontes de $(get_fonts_dir) no HKCU"
+    return 0
+  fi
+  if ! has_cmd powershell.exe || ! has_cmd cygpath; then
+    msg "  ℹ️  Reinicie a sessão do Windows para ver as novas fontes"
+    return 0
+  fi
+  local fonts_win key out
+  fonts_win="$(cygpath -w "$(get_fonts_dir)")"
+  key="${DOTFILES_FONT_REG_KEY:-HKCU:\\Software\\Microsoft\\Windows NT\\CurrentVersion\\Fonts}"
+  msg "  🔄 Registrando fontes no Windows (HKCU)..."
+  if ! out="$(FONTS_DIR="$fonts_win" FONTS_KEY="$key" powershell.exe -NoProfile -ExecutionPolicy Bypass -Command '
+      $ErrorActionPreference = "Stop"
+      $key = $env:FONTS_KEY
+      if (-not (Test-Path $key)) { New-Item -Path $key -Force | Out-Null }
+      $props = Get-ItemProperty -Path $key
+      $jaRegistrados = @{}
+      foreach ($p in $props.PSObject.Properties) {
+        if ($p.Name -notlike "PS*" -and $p.Value -is [string]) { $jaRegistrados[[IO.Path]::GetFileName($p.Value).ToLower()] = $true }
+      }
+      $novos = 0
+      Get-ChildItem -LiteralPath $env:FONTS_DIR -File | Where-Object { $_.Extension -in ".ttf", ".otf" } | ForEach-Object {
+        if (-not $jaRegistrados.ContainsKey($_.Name.ToLower())) {
+          $tipo = if ($_.Extension -eq ".otf") { "OpenType" } else { "TrueType" }
+          New-ItemProperty -Path $key -Name ($_.BaseName + " (" + $tipo + ")") -Value $_.FullName -PropertyType String -Force | Out-Null
+          $novos++
+        }
+      }
+      Write-Output $novos' 2>&1 | tr -d '\r')"; then
+    warn "Falha ao registrar fontes no HKCU: ${out}"
+    return 1
+  fi
+  msg "  ✅ Fontes registradas: ${out##*$'\n'} nova(s)"
+}
+
 refresh_font_cache() {
   case "$TARGET_OS" in
     linux|wsl2)
@@ -236,15 +278,7 @@ refresh_font_cache() {
       fi
       ;;
     windows)
-      # PowerShell invoca AddFontResource via Win32 API para registrar sem restart
-      if has_cmd powershell.exe; then
-        msg "  🔄 Atualizando cache de fontes (PowerShell)..."
-        powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
-          "Add-Type -AssemblyName PresentationCore; [System.Windows.Media.Fonts]::SystemFontFamilies | Out-Null" \
-          >/dev/null 2>&1 || true
-      else
-        msg "  ℹ️  Reinicie aplicativos para ver as novas fontes"
-      fi
+      register_windows_fonts
       ;;
   esac
 }

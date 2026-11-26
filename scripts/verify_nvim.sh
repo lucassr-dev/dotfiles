@@ -28,7 +28,7 @@ MAX_PLUGINS=70
 MAX_STARTUP_MS=65
 REPO_NVIM="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/shared/nvim"
 LIVE_NVIM="$HOME/.config/nvim"
-TS_FILE="$HOME/work/inovanti-credit-web/src/App.tsx"
+TS_FILE="${VERIFY_NVIM_TS_FILE:-$HOME/work/app/src/App.tsx}"
 ESPERADO_LSP="copilot eslint tailwindcss vtsls"
 
 FALHAS=0

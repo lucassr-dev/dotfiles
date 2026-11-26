@@ -37,7 +37,7 @@ init_app_catalog() {
   APP_SOURCES[eza]="cargo:eza,apt:eza,brew:eza,winget:eza-community.eza"
   APP_SOURCES[zoxide]="cargo:zoxide,apt:zoxide,brew:zoxide,winget:ajeetdsouza.zoxide"
   APP_SOURCES[bat]="cargo:bat,apt:bat,brew:bat,winget:sharkdp.bat"
-  APP_SOURCES[ripgrep]="cargo:ripgrep,apt:ripgrep,brew:ripgrep,winget:BurntSushi.ripgrep"
+  APP_SOURCES[ripgrep]="cargo:ripgrep,apt:ripgrep,brew:ripgrep,winget:BurntSushi.ripgrep.MSVC"
   APP_SOURCES[fd]="cargo:fd-find,apt:fd-find,brew:fd,winget:sharkdp.fd"
   APP_SOURCES[delta]="cargo:git-delta,apt:git-delta,brew:git-delta,winget:dandavison.delta"
   APP_SOURCES[starship]="official:starship.rs,cargo:starship,brew:starship,winget:Starship.Starship"
@@ -49,7 +49,7 @@ init_app_catalog() {
   APP_SOURCES[sd]="cargo:sd,brew:sd,winget:chmln.sd"
   APP_SOURCES[tokei]="cargo:tokei,brew:tokei,winget:XAMPPRocky.Tokei"
   APP_SOURCES[hyperfine]="cargo:hyperfine,brew:hyperfine,winget:sharkdp.hyperfine"
-  APP_SOURCES[mise]="official:mise.run,brew:mise,cargo:mise"
+  APP_SOURCES[mise]="official:mise.run,brew:mise,winget:jdx.mise,cargo:mise"
   APP_SOURCES[tmux]="apt:tmux,brew:tmux,dnf:tmux,pacman:tmux,zypper:tmux"
   # neovim NAO entra no catalogo generico: exige 0.12+ para a config LazyVim
   # entregue neste repositorio, e apt/brew/winget entregam versoes mais antigas.
@@ -120,7 +120,7 @@ init_app_catalog() {
   APP_SOURCES[vscode]="official:code.visualstudio.com,apt:code,snap:code --classic,brew:visual-studio-code,winget:Microsoft.VisualStudioCode"
   APP_SOURCES[docker]="official:docker.com,apt:docker-ce,brew:docker,winget:Docker.DockerDesktop"
   APP_SOURCES[postman]="snap:postman,flatpak:com.getpostman.Postman,brew:postman,winget:Postman.Postman"
-  APP_SOURCES[dbeaver]="snap:dbeaver-ce --classic,flatpak:io.dbeaver.DBeaverCommunity,brew:dbeaver-community,winget:DBeaver.DBeaver"
+  APP_SOURCES[dbeaver]="snap:dbeaver-ce --classic,flatpak:io.dbeaver.DBeaverCommunity,brew:dbeaver-community,winget:DBeaver.DBeaver.Community"
   APP_SOURCES[bruno]="flatpak:com.usebruno.Bruno,brew:bruno,winget:Bruno.Bruno"
   APP_SOURCES[insomnia]="flatpak:rest.insomnia.Insomnia,brew:insomnia,winget:Insomnia.Insomnia"
   APP_SOURCES[gitkraken]="flatpak:com.axosoft.GitKraken,brew:gitkraken,winget:Axosoft.GitKraken"
@@ -170,7 +170,7 @@ init_app_catalog() {
   # ─────────────────────────────────────────────────────────────────────────────
   # Bancos de Dados
   # ─────────────────────────────────────────────────────────────────────────────
-  APP_SOURCES[postgresql]="apt:postgresql,brew:postgresql@17,winget:PostgreSQL.PostgreSQL"
+  APP_SOURCES[postgresql]="apt:postgresql,brew:postgresql@17,winget:PostgreSQL.PostgreSQL.17"
   APP_SOURCES[redis]="apt:redis,brew:redis,winget:Redis.Redis"
   APP_SOURCES[mysql]="apt:mysql-server,brew:mysql,winget:Oracle.MySQL"
   APP_SOURCES[mariadb]="apt:mariadb-server,brew:mariadb,winget:MariaDB.Server"
@@ -343,7 +343,7 @@ _install_lazygit_official() {
 
 _install_gh_official() {
   local level="${1:-optional}"
-  [[ "$TARGET_OS" == "macos" ]] && return 1
+  [[ "$TARGET_OS" == "macos" || "$TARGET_OS" == "windows" ]] && return 1
   msg "  📦 Instalando GitHub CLI via repositório oficial..."
 
   case "$LINUX_PKG_MANAGER" in
@@ -372,8 +372,11 @@ _install_gh_official() {
   return 1
 }
 
+# No Windows os scripts oficiais (sh) instalam no /usr/local/bin do Git Bash ou
+# em ~/.local/bin, fora do PATH do PowerShell: o winget assume nesses casos.
 _install_starship_official() {
   local level="${1:-optional}"
+  [[ "$TARGET_OS" == "windows" ]] && return 1
   msg "  📦 Instalando Starship via script oficial..."
 
   if download_and_run_script "https://starship.rs/install.sh" "Starship" "sh" "" "-y"; then
@@ -387,6 +390,7 @@ _install_starship_official() {
 
 _install_atuin_official() {
   local level="${1:-optional}"
+  [[ "$TARGET_OS" == "windows" ]] && return 1
   msg "  📦 Instalando Atuin via script oficial..."
 
   if download_and_run_script "https://setup.atuin.sh" "Atuin" "bash" "" "--non-interactive"; then
@@ -400,6 +404,7 @@ _install_atuin_official() {
 
 _install_mise_official() {
   local level="${1:-optional}"
+  [[ "$TARGET_OS" == "windows" ]] && return 1
   msg "  📦 Instalando mise via script oficial..."
 
   if download_and_run_script "https://mise.run" "mise"; then
@@ -744,6 +749,7 @@ _install_via_winget() {
 
   if winget install --id "$pkg" -e --source winget --accept-source-agreements --accept-package-agreements; then
     INSTALLED_MISC+=("$app: winget install")
+    declare -F refresh_windows_path >/dev/null && refresh_windows_path
     return 0
   fi
 

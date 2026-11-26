@@ -392,15 +392,6 @@ alias gitconfig='nvim ~/.gitconfig'
 # Custom Functions
 # ═══════════════════════════════════════════════════════════
 
-function ca-login --description "Renova token do AWS CodeArtifact (Inovanti)"
-    set -gx CODEARTIFACT_AUTH_TOKEN (aws codeartifact get-authorization-token \
-        --domain inovanti \
-        --domain-owner 536302455321 \
-        --region us-east-2 \
-        --query authorizationToken \
-        --output text)
-    echo "✓ CodeArtifact token renovado (válido por 12h)"
-end
 
 function mkcd -d "Create directory and cd into it"
     if test (count $argv) -eq 0
@@ -570,10 +561,3 @@ if status is-interactive
     # echo ""
 end
 
-# Codex Android SDK setup for bankeiro-inovanti-app
-set -gx JAVA_HOME "$HOME/.local/share/mise/installs/java/temurin-17.0.19+10"
-set -gx ANDROID_HOME "$HOME/Android/Sdk"
-set -gx ANDROID_SDK_ROOT "$ANDROID_HOME"
-set -gx ANDROID_AVD_HOME "$HOME/.config/.android/avd"
-fish_add_path ~/.local/bin "$JAVA_HOME/bin" "$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator"
-set -gx PATH "$HOME/.local/bin" $PATH

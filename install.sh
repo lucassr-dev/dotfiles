@@ -1819,6 +1819,9 @@ _apply_zsh_config() {
 
   copy_file "$CONFIG_SHARED/zsh/.zshrc" "$HOME/.zshrc"
   normalize_crlf_to_lf "$HOME/.zshrc"
+  if [[ -f "$CONFIG_SHARED/zsh/work.zsh" ]]; then
+    copy_file "$CONFIG_SHARED/zsh/work.zsh" "$HOME/.config/zsh/work.zsh"
+  fi
 
   if [[ -n "$preserved" ]]; then
     msg "  🔄 Verificando configurações de PATH para preservar..."
@@ -2041,9 +2044,12 @@ main() {
       local resume_choice
       read -r -p "  → " resume_choice
       if [[ "${resume_choice,,}" != "n" ]]; then
-        checkpoint_load
-        RESUME_MODE=1
-        msg "  ✅ Checkpoint carregado. Retomando instalação..."
+        if checkpoint_load; then
+          RESUME_MODE=1
+          msg "  ✅ Checkpoint carregado. Retomando instalação..."
+        else
+          warn "Checkpoint não pôde ser carregado. Iniciando nova instalação..."
+        fi
         sleep 1
       else
         checkpoint_clear
@@ -2147,6 +2153,14 @@ main() {
     step_end
   fi
 
+  # Antes de IA, VS Code e configs: Codex/npx e o merge do settings.json do
+  # Claude precisam do node, que numa máquina limpa só existe depois daqui.
+  if etapa_ativa runtimes; then
+    step_begin "Runtimes" "${#SELECTED_RUNTIMES[@]} runtimes selecionados"
+    install_selected_runtimes
+    step_end
+  fi
+
   if etapa_ativa ia; then
     step_begin "Ferramentas IA" "${#SELECTED_IA_TOOLS[@]} ferramentas selecionadas"
     install_selected_ia_tools
@@ -2178,12 +2192,6 @@ main() {
       macos) apply_macos_configs ;;
       windows) apply_windows_configs ;;
     esac
-    step_end
-  fi
-
-  if etapa_ativa runtimes; then
-    step_begin "Runtimes" "${#SELECTED_RUNTIMES[@]} runtimes selecionados"
-    install_selected_runtimes
     step_end
   fi
 

@@ -66,8 +66,21 @@ teardown() {
   echo "antigo" > "$DEST_DIR/arquivo.txt"
   copy_file "$SRC_DIR/arquivo.txt" "$DEST_DIR/arquivo.txt"
   [ "$(cat "$DEST_DIR/arquivo.txt")" = "novo" ]
-  [ -f "$BACKUP_DIR/arquivo.txt" ]
-  [ "$(cat "$BACKUP_DIR/arquivo.txt")" = "antigo" ]
+  local rel="${DEST_DIR#"$HOME"/}"; rel="${rel#/}"; rel="${rel//:/}"
+  [ -f "$BACKUP_DIR/$rel/arquivo.txt" ]
+  [ "$(cat "$BACKUP_DIR/$rel/arquivo.txt")" = "antigo" ]
+}
+
+@test "backups de arquivos com o mesmo nome em pastas diferentes nao colidem" {
+  mkdir -p "$DEST_DIR/code" "$DEST_DIR/terminal"
+  echo "vscode" > "$DEST_DIR/code/settings.json"
+  echo "wt" > "$DEST_DIR/terminal/settings.json"
+  echo "novo" > "$SRC_DIR/settings.json"
+  copy_file "$SRC_DIR/settings.json" "$DEST_DIR/code/settings.json"
+  copy_file "$SRC_DIR/settings.json" "$DEST_DIR/terminal/settings.json"
+  local rel="${DEST_DIR#"$HOME"/}"; rel="${rel#/}"; rel="${rel//:/}"
+  [ "$(cat "$BACKUP_DIR/$rel/code/settings.json")" = "vscode" ]
+  [ "$(cat "$BACKUP_DIR/$rel/terminal/settings.json")" = "wt" ]
 }
 
 @test "copy_dir copies a directory tree recursively" {

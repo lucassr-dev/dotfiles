@@ -5,6 +5,22 @@
 # Funções de suporte para winget
 # ═══════════════════════════════════════════════════════════
 
+# O winget grava o PATH novo no registro, mas o Git Bash em execução continua
+# com o PATH antigo: sem isto, code, mise e os CLIs portáteis instalados nesta
+# sessão ficam invisíveis e as etapas seguintes (extensões do VS Code,
+# runtimes) são puladas com um aviso. Relê Máquina + Usuário e expande %VAR%.
+refresh_windows_path() {
+  has_cmd powershell.exe || return 0
+  has_cmd cygpath || return 0
+  local win_path unix_path
+  win_path="$(powershell.exe -NoProfile -Command '[Environment]::ExpandEnvironmentVariables([Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User"))' 2>/dev/null | tr -d '\r')"
+  [[ -n "$win_path" ]] || return 0
+  unix_path="$(cygpath -u -p "$win_path" 2>/dev/null)" || return 0
+  PATH="$(printf '%s' "$PATH:$unix_path" | awk -v RS=: -v ORS=: 'length && !seen[$0]++' | sed 's/:$//')"
+  export PATH
+  hash -r
+}
+
 winget_install() {
   # Gate de DRY_RUN. Ate Set/2026 nenhuma das funcoes de instalacao de app GUI em Windows/macOS tinha um: o gate so existia uma camada acima, em install_prerequisites, que cobre so as dependencias base. Um DRY_RUN=1 interativo com apps selecionados instalava de verdade. No Linux isso nao acontecia porque tudo passa por run_with_sudo, que ja checa.
   if is_truthy "${DRY_RUN:-0}"; then
@@ -32,6 +48,7 @@ winget_install() {
   msg "  📦 Instalando $friendly_name via winget..."
   if winget install --id "$package_id" -e --source winget --accept-source-agreements --accept-package-agreements; then
     INSTALLED_MISC+=("winget: $friendly_name")
+    refresh_windows_path
   else
     record_failure "$level" "Falha ao instalar via winget: $friendly_name ($package_id)"
   fi
@@ -134,6 +151,7 @@ install_windows_base_dependencies() {
     fi
 
     winget_install "Git.Git" "Git" "critical"
+    winget_install "Microsoft.PowerShell" "PowerShell 7" "critical"
     winget_install "Microsoft.WindowsTerminal" "Windows Terminal" "critical"
     winget_install "ImageMagick.ImageMagick" "ImageMagick" "critical"
     winget_install "junegunn.fzf" "fzf" "critical"
@@ -173,7 +191,7 @@ install_ruby_windows() {
   local installed=0
   # RubyInstaller já inclui DevKit com MSYS2 (libffi, openssl, etc)
   if has_cmd winget; then
-    winget_install RubyInstallerTeam.RubyWithDevKit "Ruby+DevKit" optional
+    winget_install RubyInstallerTeam.RubyWithDevKit.3.4 "Ruby+DevKit" optional
     has_cmd ruby && installed=1
   fi
 
@@ -203,7 +221,7 @@ install_php_windows() {
 
   local installed=0
   if has_cmd winget; then
-    winget_install PHP.PHP "PHP" optional
+    winget_install PHP.PHP.8.4 "PHP" optional
     has_cmd php && installed=1
   fi
 
@@ -225,10 +243,24 @@ install_php_windows() {
 # Aplicação de configurações específicas do Windows
 # ═══════════════════════════════════════════════════════════
 
+# Pasta Documentos real. Com o OneDrive (Known Folder Move) ela vira
+# OneDrive\Documentos, e o perfil do PowerShell mora la, nao em ~/Documents.
+win_documents_dir() {
+  local docs_win=""
+  if has_cmd powershell.exe; then
+    docs_win="$(powershell.exe -NoProfile -Command '[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); [Environment]::GetFolderPath("MyDocuments")' 2>/dev/null | tr -d '\r' || true)"
+  fi
+  if [[ -n "$docs_win" ]] && has_cmd cygpath; then
+    cygpath -u "$docs_win"
+  else
+    printf '%s\n' "$(win_env_path USERPROFILE "$HOME")/Documents"
+  fi
+}
+
 apply_windows_configs() {
   [[ -d "$CONFIG_WINDOWS" ]] || return
   msg "▶ Copiando configs Windows"
-  copy_file "$CONFIG_WINDOWS/.wslconfig" "${USERPROFILE:-$HOME}/.wslconfig"
+  copy_file "$CONFIG_WINDOWS/.wslconfig" "$(win_env_path USERPROFILE "$HOME")/.wslconfig"
   if [[ ${COPY_TERMINAL_CONFIG:-0} -eq 1 ]]; then
     copy_windows_terminal_settings
     copy_windows_powershell_profiles
@@ -241,7 +273,8 @@ copy_windows_terminal_settings() {
   local wt_settings="$CONFIG_WINDOWS/windows-terminal-settings.json"
   [[ -f "$wt_settings" ]] || return 0
 
-  local base="${LOCALAPPDATA:-$HOME/AppData/Local}"
+  local base
+  base="$(win_env_path LOCALAPPDATA "$HOME/AppData/Local")"
 
   local wt_stable="$base/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json"
   if [[ -d "$(dirname "$wt_stable")" ]]; then
@@ -263,38 +296,28 @@ copy_windows_powershell_profiles() {
   local profile_src="$CONFIG_WINDOWS/powershell/profile.ps1"
   [[ -f "$profile_src" ]] || return
 
-  local user_home="${USERPROFILE:-$HOME}"
-  local docs="$user_home/Documents"
-  if [[ ! -d "$docs" ]] && has_cmd powershell.exe; then
-    local docs_win
-    docs_win="$(powershell.exe -NoProfile -Command '[Environment]::GetFolderPath("MyDocuments")' 2>/dev/null | tr -d '\r' || true)"
-    if [[ -n "$docs_win" ]]; then
-      if has_cmd wslpath; then
-        docs="$(wslpath -u "$docs_win" 2>/dev/null || echo "$docs")"
-      elif has_cmd cygpath; then
-        docs="$(cygpath -u "$docs_win" 2>/dev/null || echo "$docs")"
-      fi
-    fi
-  fi
-
-  copy_file "$profile_src" "$docs/PowerShell/Microsoft.PowerShell_profile.ps1"
-  copy_file "$profile_src" "$docs/WindowsPowerShell/Microsoft.PowerShell_profile.ps1"
+  # Só o PowerShell 7. O Windows PowerShell 5.1 traz o PSReadLine 2.0, que não
+  # tem -PredictionSource: o mesmo perfil quebra na inicialização dele.
+  copy_file "$profile_src" "$(win_documents_dir)/PowerShell/Microsoft.PowerShell_profile.ps1"
 }
 
 export_windows_configs_back() {
-  local base="${LOCALAPPDATA:-$HOME/AppData/Local}"
+  local base
+  base="$(win_env_path LOCALAPPDATA "$HOME/AppData/Local")"
 
   local wt_stable="$base/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json"
   if [[ -f "$wt_stable" ]]; then
     export_file "$wt_stable" "$CONFIG_WINDOWS/windows-terminal-settings.json"
   fi
 
-  local ps_profile="${USERPROFILE:-$HOME}/Documents/PowerShell/Microsoft.PowerShell_profile.ps1"
+  local ps_profile
+  ps_profile="$(win_documents_dir)/PowerShell/Microsoft.PowerShell_profile.ps1"
   if [[ -f "$ps_profile" ]]; then
     export_file "$ps_profile" "$CONFIG_WINDOWS/powershell/profile.ps1"
   fi
 
-  local wslconfig="${USERPROFILE:-$HOME}/.wslconfig"
+  local wslconfig
+  wslconfig="$(win_env_path USERPROFILE "$HOME")/.wslconfig"
   if [[ -f "$wslconfig" ]]; then
     export_file "$wslconfig" "$CONFIG_WINDOWS/.wslconfig"
   fi
@@ -336,7 +359,7 @@ install_windows_selected_apps() {
   for ide in "${SELECTED_IDES[@]}"; do
     case "$ide" in
       vscode) _install_windows_app vscode code "Microsoft.VisualStudioCode" "VS Code" ;;
-      zed) _install_windows_app zed zed "Zed.Zed" "Zed" ;;
+      zed) _install_windows_app zed zed "ZedIndustries.Zed" "Zed" ;;
       cursor) msg "  ℹ️  Cursor deve ser instalado manualmente: https://cursor.com" ;;
       devin-desktop) install_devin_desktop ;;
       neovim) _install_windows_app neovim nvim "Neovim.Neovim" "Neovim" ;;
@@ -382,7 +405,7 @@ install_windows_selected_apps() {
       chrome) _install_windows_app chrome chrome "Google.Chrome" "Chrome" ;;
       brave) _install_windows_app brave brave "Brave.Brave" "Brave" ;;
       arc) _install_windows_app arc arc "TheBrowserCompany.Arc" "Arc" ;;
-      vivaldi) _install_windows_app vivaldi vivaldi "VivaldiTechnologies.Vivaldi" "Vivaldi" ;;
+      vivaldi) _install_windows_app vivaldi vivaldi "Vivaldi.Vivaldi" "Vivaldi" ;;
       edge) _install_windows_app edge edge "Microsoft.Edge" "Edge" ;;
       opera) _install_windows_app opera opera "Opera.Opera" "Opera" ;;
       librewolf) _install_windows_app librewolf librewolf "LibreWolf.LibreWolf" "LibreWolf" ;;
@@ -400,7 +423,7 @@ install_windows_selected_apps() {
     case "$tool" in
       docker) _install_windows_app docker docker "Docker.DockerDesktop" "Docker Desktop" ;;
       postman) _install_windows_app postman postman "Postman.Postman" "Postman" ;;
-      dbeaver) _install_windows_app dbeaver dbeaver "dbeaver.dbeaver" "DBeaver" ;;
+      dbeaver) _install_windows_app dbeaver dbeaver "DBeaver.DBeaver.Community" "DBeaver" ;;
       bruno) _install_windows_app bruno bruno "Bruno.Bruno" "Bruno" ;;
       insomnia) _install_windows_app insomnia insomnia "Insomnia.Insomnia" "Insomnia" ;;
       gitkraken) _install_windows_app gitkraken gitkraken "Axosoft.GitKraken" "GitKraken" ;;
@@ -418,7 +441,7 @@ install_windows_selected_apps() {
 
   for db in "${SELECTED_DATABASES[@]}"; do
     case "$db" in
-      postgresql) _install_windows_app postgresql psql "PostgreSQL.PostgreSQL" "PostgreSQL" ;;
+      postgresql) _install_windows_app postgresql psql "PostgreSQL.PostgreSQL.17" "PostgreSQL" ;;
       redis) _install_windows_app redis redis-cli "Redis.Redis" "Redis" ;;
       mysql) _install_windows_app mysql mysql "Oracle.MySQL" "MySQL" ;;
       mariadb) _install_windows_app mariadb mariadb "MariaDB.Server" "MariaDB" ;;
@@ -456,7 +479,14 @@ install_windows_selected_apps() {
     case "$app" in
       discord) _install_windows_app discord discord "Discord.Discord" "Discord" ;;
       telegram) _install_windows_app telegram telegram "Telegram.TelegramDesktop" "Telegram" ;;
-      whatsapp) _install_windows_app whatsapp whatsapp "WhatsApp.WhatsApp" "WhatsApp" ;;
+      whatsapp)
+        # Só existe na Microsoft Store (o ID WhatsApp.WhatsApp saiu do repo winget).
+        if has_cmd winget && winget install --id 9NKSQGP7F2NH -e --source msstore --accept-source-agreements --accept-package-agreements; then
+          INSTALLED_MISC+=("msstore: WhatsApp")
+        else
+          record_failure "optional" "Falha ao instalar WhatsApp pela Microsoft Store (9NKSQGP7F2NH)"
+        fi
+        ;;
       signal) _install_windows_app signal signal "OpenWhisperSystems.Signal" "Signal" ;;
       teams) _install_windows_app teams teams "Microsoft.Teams" "Teams" ;;
       zoom) _install_windows_app zoom zoom "Zoom.Zoom" "Zoom" ;;

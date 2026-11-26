@@ -169,6 +169,13 @@ if (Get-Module -ListAvailable -Name z) {
 }
 
 <# ---------------------------- Helper Functions ---------------------------- #>
+# Alias tem precedência sobre função no PowerShell: sem remover os nativos
+# (gc=Get-Content, gp=Get-ItemProperty, gl=Get-Location, ni=New-Item, ls, cat),
+# as funções abaixo nunca rodam. Os nomes ficam iguais aos atalhos do zsh/fish.
+foreach ($nativo in 'ls', 'cat', 'gc', 'gp', 'gl', 'ni') {
+    if (Test-Path "Alias:$nativo") { Remove-Item "Alias:$nativo" -Force }
+}
+
 function Test-Command {
     param([string]$Name)
     return [bool](Get-Command $Name -ErrorAction SilentlyContinue)
@@ -238,7 +245,6 @@ function nb { npm run build @args }
 function nx { npx @args }
 
 <# ------------------------------ Python ------------------------------------ #>
-function py { python @args }
 function pip3 { python -m pip @args }
 function venv { python -m venv @args }
 function activate { .\venv\Scripts\Activate.ps1 }

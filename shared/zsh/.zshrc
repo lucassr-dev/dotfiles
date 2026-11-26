@@ -133,16 +133,6 @@ fi
 # Functions
 # ═══════════════════════════════════════════════════════════
 
-ca-login() {
-  export CODEARTIFACT_AUTH_TOKEN=$(aws codeartifact get-authorization-token \
-    --domain inovanti \
-    --domain-owner 536302455321 \
-    --region us-east-2 \
-    --query authorizationToken \
-    --output text)
-  echo "✓ CodeArtifact token renovado (válido por 12h)"
-}
-
 # Criar diretório e entrar nele
 mkcd() {
   mkdir -p "$1" && cd "$1"
@@ -195,3 +185,7 @@ zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
 . "$HOME/.atuin/bin/env"
 
 eval "$(atuin init zsh)"
+
+# Configuração local/de trabalho, fora do repositório público
+[[ -f "$HOME/.config/zsh/work.zsh" ]] && source "$HOME/.config/zsh/work.zsh"
+[[ -f "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
