@@ -142,6 +142,28 @@ ensure_fonts_dir() {
   return 0
 }
 
+_windows_font_extractor_available() {
+  [[ "${TARGET_OS:-}" == windows ]] && has_cmd powershell.exe && has_cmd cygpath
+}
+
+_extract_font_archive() {
+  local archive="$1" destination="$2"
+  if has_cmd unzip; then
+    run_with_timeout 60 unzip -qo "$archive" -d "$destination"
+  elif _windows_font_extractor_available; then
+    local archive_windows destination_windows
+    archive_windows=$(cygpath -aw "$archive") || return 1
+    destination_windows=$(cygpath -aw "$destination") || return 1
+    DOTFILES_ZIP_ARCHIVE="$archive_windows" DOTFILES_ZIP_DESTINATION="$destination_windows" \
+      run_with_timeout 60 powershell.exe -NoProfile -NonInteractive -Command '
+        $ErrorActionPreference = "Stop"
+        Expand-Archive -LiteralPath $env:DOTFILES_ZIP_ARCHIVE -DestinationPath $env:DOTFILES_ZIP_DESTINATION -Force
+      ' </dev/null
+  else
+    return 1
+  fi
+}
+
 download_and_install_font() {
   # Gate unico de DRY_RUN para toda a fonte: o download, o unzip e a copia para
   # o diretorio de fontes acontecem dentro desta funcao. Gatear aqui evita
@@ -203,7 +225,7 @@ download_and_install_font() {
   # o log parou de crescer no meio do unzip do Meslo, sem erro e sem conclusao,
   # e a janela inteira fechou. A saida nao tinha valor nenhum — o script ja
   # reporta o resultado por fonte.
-  if run_with_timeout 60 unzip -qo "$temp_zip" -d "$temp_dir"; then
+  if _extract_font_archive "$temp_zip" "$temp_dir"; then
     local font_count=0
     while IFS= read -r -d '' font_file; do
       cp -f "$font_file" "$fonts_dir/" 2>/dev/null && ((font_count++))
@@ -427,13 +449,21 @@ install_nerd_fonts() {
   msg "  📊 Total: $total_fonts fonte(s)"
   msg ""
 
-  if [[ $total_fonts -gt 10 ]]; then
+  if is_truthy "$DRY_RUN"; then
+    local preview_font
+    for preview_font in "${SELECTED_NERD_FONTS[@]}"; do
+      download_and_install_font "$preview_font"
+    done
+    return 0
+  fi
+
+  if [[ $total_fonts -gt 10 && -t 0 ]] && ! is_noninteractive; then
     warn "⚠️  Você selecionou $total_fonts fontes. Isso pode demorar alguns minutos."
     warn "    Cada fonte tem ~20-50MB e precisa ser baixada e extraída."
     msg ""
     echo -e "  ${UI_CYAN}Enter${UI_RESET} para continuar  │  ${UI_YELLOW}P${UI_RESET} para pular"
     local continue_choice
-    read -r -p "  → " continue_choice
+    read -r -p "  → " continue_choice || return 0
     if [[ "${continue_choice,,}" == "p" ]]; then
       msg "  ⏭️  Instalação de fontes cancelada pelo usuário"
       return 0
@@ -446,12 +476,12 @@ install_nerd_fonts() {
     return 1
   fi
 
-  if ! has_cmd unzip; then
+  if ! has_cmd unzip && ! _windows_font_extractor_available; then
     if [[ "${TARGET_OS:-}" == "macos" ]] && has_cmd brew; then
       brew_install_formula unzip optional
     fi
     if ! has_cmd unzip; then
-      record_failure "critical" "unzip não encontrado - necessário para extrair fontes"
+      record_failure "critical" "Nenhum extrator ZIP disponível para as fontes." "Instale unzip ou use Git Bash com Windows PowerShell."
       return 1
     fi
   fi

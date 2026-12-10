@@ -43,4 +43,22 @@ backups=("$workspace_home"/.bkp-*/.tmux.conf)
 [[ "${#backups[@]}" -eq 1 ]]
 cmp "${backups[0]}" <(printf '%s\n' '# configuração anterior')
 [[ ! -e "$workspace_home/.dotfiles-checkpoint" ]]
+if [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]]; then
+  (
+    source "$repo/lib/core.sh"
+    source "$repo/lib/nerd_fonts.sh"
+    TARGET_OS=windows
+    has_cmd() { [[ "$1" != unzip ]] && command -v "$1" >/dev/null 2>&1; }
+    printf '%s\n' 'conteúdo de teste' > "$fixture/font fixture.txt"
+    ZIP_SOURCE="$(cygpath -aw "$fixture/font fixture.txt")" ZIP_OUTPUT="$(cygpath -aw "$fixture/fonts test.zip")" \
+      powershell.exe -NoProfile -NonInteractive -Command '
+        $ErrorActionPreference = "Stop"
+        Compress-Archive -LiteralPath $env:ZIP_SOURCE -DestinationPath $env:ZIP_OUTPUT
+      '
+    _extract_font_archive "$fixture/fonts test.zip" "$fixture/font output"
+    cmp "$fixture/font fixture.txt" "$fixture/font output/font fixture.txt"
+    printf '%s\n' 'Extração ZIP nativa sem unzip verificada no Windows.'
+  )
+fi
+
 printf 'Restauração, reexecução e backup verificados em %s (%s).\n' "$OSTYPE" "$(uname -m)"

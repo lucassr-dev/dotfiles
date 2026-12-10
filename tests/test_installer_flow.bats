@@ -306,3 +306,18 @@ finally:
     os.close(terminal)
 PY
 }
+
+@test "a simulação de fontes no Windows funciona sem extrator ZIP" {
+  run no_ambiente '
+    . lib/nerd_fonts.sh
+    TARGET_OS=windows
+    DRY_RUN=1
+    SELECTED_NERD_FONTS=(JetBrainsMono)
+    has_cmd() { return 1; }
+    record_failure() { printf "%s\\n" "$2"; }
+    install_nerd_fonts
+  '
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"baixaria e instalaria a fonte: JetBrainsMono"* ]]
+  [ ! -d "$TEST_HOME/AppData" ]
+}
