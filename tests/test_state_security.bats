@@ -91,17 +91,26 @@ EOF
   [ ! -f "$marker" ]
 }
 
-@test "checkpoint_load de arquivo seguro executa o conteudo normalmente" {
-  local marker="$FAKE_HOME/deveria-existir"
-  cat > "$CHECKPOINT_FILE" <<EOF
-touch "$marker"
-CHECKPOINT_STAGE="ok"
-EOF
+@test "arquivo sem formato conhecido nao executa comandos mesmo em modo 600" {
+  local marker="$FAKE_HOME/nao-deve-existir"
+  printf 'touch "%s"\n' "$marker" > "$CHECKPOINT_FILE"
   chmod 600 "$CHECKPOINT_FILE"
 
   run checkpoint_load
-  [ "$status" -eq 0 ]
-  [ -f "$marker" ]
+  [ "$status" -eq 1 ]
+  [ ! -f "$marker" ]
+}
+
+@test "checkpoint legado criado pelo instalador continua carregavel" {
+  cat > "$CHECKPOINT_FILE" <<'EOF'
+# Dotfiles Checkpoint - 2026
+CHECKPOINT_STAGE="install"
+state_set "test.legacy" "compatível"
+EOF
+  chmod 600 "$CHECKPOINT_FILE"
+  checkpoint_load
+  [ "$CHECKPOINT_STAGE" = install ]
+  [ "$(state_get test.legacy)" = "compatível" ]
 }
 
 @test "ciclo completo: salvar, carregar, conferir e limpar" {

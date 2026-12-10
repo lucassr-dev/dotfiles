@@ -17,7 +17,7 @@ detect_os() {
       ;;
     darwin*) TARGET_OS="macos" ;;
     msys*|cygwin*|win32*) TARGET_OS="windows" ;;
-    *) TARGET_OS="linux" ;;
+    *) err "Sistema sem suporte: ${OSTYPE:-desconhecido}."; return 1 ;;
   esac
 
   # Detectar arquitetura

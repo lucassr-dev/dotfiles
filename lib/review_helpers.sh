@@ -162,7 +162,8 @@ _count_configs_to_copy() {
 confirm_action() {
   local prompt="$1"
   echo ""
-  echo -e "  ${UI_BOLD}${UI_BLUE}Enter${UI_RESET} para $prompt  │  ${UI_BOLD}${UI_YELLOW}P${UI_RESET} para pular"
+  msg_wrap "Enter para $prompt." 2
+  msg_wrap "P para pular." 2
   echo ""
   is_noninteractive && return 1
   local choice

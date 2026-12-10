@@ -530,9 +530,9 @@ _dep_item() {
 }
 
 ask_base_dependencies() {
-  show_section_header "📦 DEPENDÊNCIAS BASE"
+  show_section_header "Dependências base"
 
-  msg_wrap "As seguintes dependências são essenciais e serão instaladas:"
+  msg_wrap "Pacotes que esta etapa pode instalar, conforme o sistema."
   msg ""
 
   case "$TARGET_OS" in
@@ -573,8 +573,7 @@ ask_base_dependencies() {
   esac
 
   msg ""
-  msg_wrap "✅ Estas dependências são fundamentais para o funcionamento correto do instalador."
-  msg_wrap "ℹ️  Após continuar, a instalação das dependências será iniciada."
+  msg_wrap "A instalação começa após a revisão do plano."
   msg ""
 }
 
@@ -582,17 +581,8 @@ ask_base_dependencies() {
 # RESUMO DE SELEÇÕES INTERATIVAS
 # ══════════════════════════════════════════════════════════════════════════════
 
-review_selections() {
-  local choice=""
-  while true; do
-    if declare -F clear_screen >/dev/null; then
-      clear_screen
-    else
-      clear
-    fi
-
-    local width
-    width=$(ui_width "$UI_WIDTH_MAX_FULL")
+_render_review_wide() {
+    local width="$1"
     local left_pad=2
     local rv_divider_color="${UI_OVERLAY1:-$UI_BORDER}"
     local rv_section_color="${UI_MAUVE:-$UI_ACCENT}"
@@ -631,12 +621,17 @@ review_selections() {
 
     echo ""
     _rv_hbar "$width"
-    printf "%*s%b\n" "$left_pad" "" "  ${UI_MAUVE}${UI_BOLD}📋 RESUMO FINAL${UI_RESET}"
+    printf "%*s%b\n" "$left_pad" "" "  ${UI_MAUVE}${UI_BOLD}Revisar instalação${UI_RESET}"
     echo ""
     # Texto fixo tem que quebrar na largura real -- em 60 colunas ele estourava
     # (achado desta sessao: nao era wrapado, so cabia por sorte em telas largas).
     local hint_text hint_w
-    hint_text="${UI_SUBTEXT1}Revise o plano abaixo. Use ${UI_PEACH}${UI_BOLD}0-8${UI_RESET}${UI_SUBTEXT1} para ajustar qualquer grupo antes de iniciar.${UI_RESET}"
+    hint_text="Use 0–8 para editar. A aplica o plano. S cancela."
+    if is_truthy "$DRY_RUN"; then
+      hint_text="Simulação. Use 0–8 para editar. A mostra as ações. S cancela."
+    elif [[ "$MODE" == "sync" ]]; then
+      hint_text="A exporta a configuração atual e depois aplica o plano. S cancela."
+    fi
     hint_w=$((width - 2))
     [[ $hint_w -lt 20 ]] && hint_w=20
     local -a hint_lines=()
@@ -646,6 +641,14 @@ review_selections() {
     for hl in "${hint_lines[@]}"; do
       printf "%*s  %b\n" "$left_pad" "" "$hl"
     done
+    local scope
+    scope="$(etapas_resumo_do_recorte)"
+    if [[ -n "$scope" ]]; then
+      msg_wrap "Etapas — $scope" 4
+    fi
+    if etapa_ativa base && [[ "$INSTALL_BASE_DEPS" -eq 1 ]]; then
+      msg_wrap "Inclui dependências base." 4
+    fi
     _rv_hbar "$width"
     echo ""
 
@@ -980,19 +983,68 @@ review_selections() {
       fi
     done
     echo ""
-    printf "%*s  ${UI_GREEN}${UI_BOLD}⏎ Enter${UI_RESET} ${UI_TEXT}iniciar instalação${UI_RESET}    ${UI_OVERLAY1}S sair${UI_RESET}\n" "$left_pad" ""
+    local confirm_label="Aplicar"
+    is_truthy "$DRY_RUN" && confirm_label="Simular"
+    printf '  %b[A] %s%b    [S] Sair\n' "${UI_GREEN}${UI_BOLD}" "$confirm_label" "$UI_RESET"
 
     _rv_hbar "$width"
     echo ""
-    read -r -p "$(printf '%*s  → ' "$left_pad" '')" choice
+}
 
+_render_review_compact() {
+  local scope label="Aplicar"
+  is_truthy "$DRY_RUN" && label="Simular"
+  msg ""
+  msg "${UI_MAUVE}${UI_BOLD}Revisar instalação${UI_RESET}"
+  scope="$(etapas_resumo_do_recorte)"
+  [[ -n "$scope" ]] && msg_wrap "Etapas: $scope"
+  if [[ "$ETAPAS_ONLY" == ssh ]]; then
+    msg_wrap "Restaurar em ~/.ssh."
+  else
+    msg_wrap "$(_count_total_packages) pacotes · $(_count_configs_to_copy) configs"
+    msg "  0 Configs     1 Shells"
+    msg "  2 Fontes      3 Terminais"
+    msg "  4 CLI         5 IA"
+    msg "  6 Apps GUI    7 Runtimes"
+    msg "  8 Git"
+  fi
+  if [[ "$MODE" == "sync" ]]; then
+    msg_wrap "Exportar antes de instalar."
+  fi
+  msg ""
+  msg "${UI_GREEN}[A] $label${UI_RESET}    [S] Sair"
+  msg ""
+}
+
+review_selections() {
+  local choice="" width
+  while true; do
+    clear_screen
+    width=$(ui_width "$UI_WIDTH_MAX_FULL")
+    if (( width < 44 )) || [[ "$ETAPAS_ONLY" == ssh ]]; then
+      _render_review_compact
+    else
+      _render_review_wide "$width"
+    fi
+
+    if ! read -r -p "  → " choice; then
+      if [[ ! -t 0 ]] && is_truthy "$DRY_RUN"; then
+        return 0
+      fi
+      msg "  Instalação cancelada."
+      exit 0
+    fi
+
+    if [[ "$ETAPAS_ONLY" == ssh && "$choice" =~ ^[0-8]$ ]]; then
+      continue
+    fi
     case "$choice" in
-      ""|c|C)
+      a|A|c|C)
         break
         ;;
       s|S)
         msg ""
-        msg "⏹️  Instalação cancelada pelo usuário."
+        msg "  Instalação cancelada."
         msg ""
         exit 0
         ;;

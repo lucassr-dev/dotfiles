@@ -374,5 +374,4 @@ apply_shared_configs() {
   install_bat_catppuccin_theme
   _apply_theme_assets
 
-  _apply_ssh_keys
 }

@@ -14,7 +14,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 # Prioridades padrão por OS
-PRIORITY_LINUX_DEFAULT="official,cargo,flatpak,snap,apt"
+PRIORITY_LINUX_DEFAULT="official,cargo,flatpak,snap,apt,dnf,pacman,zypper"
 PRIORITY_MACOS_DEFAULT="official,brew,cargo"
 PRIORITY_WINDOWS_DEFAULT="official,winget,cargo,scoop,choco"
 
@@ -695,26 +695,19 @@ _install_via_flatpak() {
   return 1
 }
 
-_install_via_apt() {
-  local app="$1"
-  local pkg="$2"
-  local level="${3:-optional}"
+_native_package_source() {
+  case "${LINUX_PKG_MANAGER:-}" in
+    apt-get) printf '%s' apt ;;
+    dnf|pacman|zypper) printf '%s' "$LINUX_PKG_MANAGER" ;;
+    *) return 1 ;;
+  esac
+}
 
-  [[ "$LINUX_PKG_MANAGER" == "apt-get" ]] || return 1
-
-  msg "  📦 Instalando $app via apt ($pkg)..."
+_install_via_native() {
+  local app="$1" pkg="$2" level="$3" source="$4"
+  [[ "$(_native_package_source)" == "$source" ]] || return 1
+  msg "  📦 Instalando $app via $source ($pkg)..."
   install_linux_packages "$level" "$pkg"
-
-  if has_cmd dpkg && dpkg -l "$pkg" 2>/dev/null | grep -q '^ii'; then
-    INSTALLED_MISC+=("$app: apt install")
-    return 0
-  fi
-  if has_cmd rpm && rpm -q "$pkg" >/dev/null 2>&1; then
-    INSTALLED_MISC+=("$app: rpm install")
-    return 0
-  fi
-
-  return 1
 }
 
 _install_via_brew() {
@@ -840,7 +833,7 @@ _get_best_install_method() {
       local source_pkg="${source_entry#*:}"
       if [[ "$source_method" == "$method" ]]; then
         case "$method" in
-          apt)     [[ "${LINUX_PKG_MANAGER:-}" == "apt-get" ]] && echo "apt:$source_pkg" && return ;;
+          apt|dnf|pacman|zypper) [[ "$(_native_package_source)" == "$method" ]] && echo "$method:$source_pkg" && return ;;
           cargo)   has_cmd cargo && echo "cargo:$source_pkg" && return ;;
           snap)    has_cmd snap && echo "snap:$source_pkg" && return ;;
           flatpak) has_cmd flatpak && echo "flatpak:$source_pkg" && return ;;
@@ -921,8 +914,8 @@ install_with_priority() {
           return 0
         fi
         ;;
-      apt)
-        if _install_via_apt "$app" "$pkg" "$level"; then
+      apt|dnf|pacman|zypper)
+        if _install_via_native "$app" "$pkg" "$level" "$method"; then
           return 0
         fi
         ;;

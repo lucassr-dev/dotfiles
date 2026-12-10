@@ -1,5 +1,7 @@
 name: Validate
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 
 jobs:
   syntax:
@@ -16,6 +18,20 @@ jobs:
           done
           echo "All files pass syntax check"
 
+  workflow-lint:
+    name: Workflow lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run actionlint
+        run: |
+          work="$(mktemp -d)"
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$work/actionlint.tar.gz"
+          printf '%s  %s\n' 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 "$work/actionlint.tar.gz" | sha256sum --check
+          tar -xzf "$work/actionlint.tar.gz" -C "$work" actionlint
+          "$work/actionlint" .github/workflows/validate.yml
+
   shellcheck:
     name: ShellCheck
     runs-on: ubuntu-latest
@@ -28,12 +44,12 @@ jobs:
         run: |
           shellcheck -x -S warning -e SC2034,SC2329,SC1091 install.sh lib/*.sh scripts/*.sh data/*.sh
 
-  dry-run:
-    name: Dry Run (${{ matrix.os }})
+  native-restore:
+    name: Restore (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-24.04, macos-15, macos-15-intel, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -41,17 +57,19 @@ jobs:
       - name: Install Bash 5 (macOS)
         if: runner.os == 'macOS'
         run: brew install bash
-      - name: Dry run
+      - name: Simulate and verify a real restore
         shell: bash
         timeout-minutes: 5
         run: |
-          if [[ "${RUNNER_OS}" == "macOS" ]]; then
-            DRY_RUN=1 /opt/homebrew/bin/bash install.sh < /dev/null
-            DRY_RUN=1 /opt/homebrew/bin/bash install.sh --profile=completo < /dev/null
-          else
-            DRY_RUN=1 bash install.sh < /dev/null
-            DRY_RUN=1 bash install.sh --profile=completo < /dev/null
+          runtime=bash
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            runtime="$(brew --prefix bash)/bin/bash"
+            /bin/bash install.sh --version
           fi
+          "$runtime" install.sh --dry-run --no-color < /dev/null
+          "$runtime" install.sh --profile=completo --dry-run --no-color < /dev/null
+          "$runtime" install.sh inventory --profile=minimo > "$RUNNER_TEMP/dotfiles-inventory.json"
+          "$runtime" scripts/verify_restore.sh
 
   tests:
     name: BATS Tests

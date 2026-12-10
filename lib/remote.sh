@@ -122,7 +122,13 @@ download_and_run_script() {
     curl_args+=("${extra_args[@]}")
   fi
 
-  if ! curl "${curl_args[@]}" "$url" -o "$temp_script"; then
+  local download_rc=0
+  if [[ -n "${INSTALL_PROGRESS_FD:-}" && -t "$INSTALL_PROGRESS_FD" ]]; then
+    curl "${curl_args[@]}" --no-silent --progress-bar "$url" -o "$temp_script" 2>&"$INSTALL_PROGRESS_FD" || download_rc=$?
+  else
+    curl "${curl_args[@]}" "$url" -o "$temp_script" || download_rc=$?
+  fi
+  if [[ "$download_rc" -ne 0 ]]; then
     rm -f "$temp_script"
     record_failure "critical" "Falha ao baixar instalador $friendly"
     return 1

@@ -38,10 +38,15 @@ backup_if_exists() {
     rel="${rel//:/}"
     _ensure_backup_dir
     local backup_path="$BACKUP_DIR/$rel"
-    mkdir -p "$(dirname "$backup_path")"
+    [[ -e "$backup_path" || -L "$backup_path" ]] && return 0
+    mkdir -p "$(dirname "$backup_path")" || return 1
     msg "  💾 Backup: $path -> $backup_path"
     if ! cp -a "$path" "$backup_path" 2>/dev/null && ! cp -R "$path" "$backup_path" 2>/dev/null; then
       record_failure "critical" "Falha ao fazer backup de: $path" "Verifique permissões e espaço em disco"
+      return 1
+    fi
+    if declare -F backup_register >/dev/null && ! backup_register "$rel" "$path"; then
+      record_failure critical "Falha ao registrar o backup de: $path"
       return 1
     fi
   fi
@@ -299,7 +304,9 @@ export_file() {
   msg "  📤 $src -> $dest"
   if is_truthy "$DRY_RUN"; then
     msg "  🔎 (dry-run) cp $src $dest"
-    _show_diff "$src" "$dest"
+    if ! _looks_like_secret "$src" && ! _looks_like_secret "$dest"; then
+      _show_diff "$src" "$dest"
+    fi
     return
   fi
   mkdir -p "$(dirname "$dest")"
@@ -310,6 +317,7 @@ export_file() {
 
 normalize_crlf_to_lf() {
   local file="$1"
+  is_truthy "${DRY_RUN:-0}" && return 0
   [[ -f "$file" ]] || return 0
 
   [[ "${TARGET_OS:-}" == "windows" ]] && return 0
@@ -411,8 +419,17 @@ export_vscode_extensions() {
     return
   fi
 
-  mkdir -p "$(dirname "$extensions_file")"
-  code --list-extensions > "$extensions_file" 2>/dev/null || warn "Falha ao exportar extensões VS Code"
+  local temporary
+  if ! mkdir -p "$(dirname "$extensions_file")" ||
+      ! temporary=$(mktemp "${extensions_file}.XXXXXX"); then
+    record_failure optional "Falha ao preparar a exportação das extensões VS Code."
+    return 1
+  fi
+  if ! code --list-extensions > "$temporary" 2>/dev/null || ! mv -f "$temporary" "$extensions_file"; then
+    rm -f "$temporary"
+    record_failure optional "Falha ao exportar extensões VS Code. A lista anterior foi preservada."
+    return 1
+  fi
 }
 
 install_vscode_extensions() {

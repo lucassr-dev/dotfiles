@@ -2,11 +2,21 @@
 set -uo pipefail
 # shellcheck disable=SC2034,SC2329,SC1091
 
-if [[ "${BASH_VERSINFO[0]}" -lt 4 ]] || { [[ "${BASH_VERSINFO[0]}" -eq 4 ]] && [[ "${BASH_VERSINFO[1]}" -lt 3 ]]; }; then
-  echo "bash 4.3+ necessario. Versao atual: ${BASH_VERSION}" >&2
+if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
   if [[ "$OSTYPE" == darwin* ]]; then
-    echo "macOS: instale via 'brew install bash' e use '/opt/homebrew/bin/bash install.sh'" >&2
+    brew_bash=""
+    if command -v brew >/dev/null 2>&1; then
+      brew_prefix=$(brew --prefix bash 2>/dev/null) && brew_bash="$brew_prefix/bin/bash"
+    fi
+    for candidate in "$brew_bash" /opt/homebrew/bin/bash /usr/local/bin/bash; do
+      [[ -x "$candidate" ]] || continue
+      if "$candidate" -c '(( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) ))'; then
+        exec "$candidate" "${BASH_SOURCE[0]}" "$@"
+      fi
+    done
+    printf '%s\n' "No macOS, instale o Homebrew em https://brew.sh e rode 'brew install bash'." >&2
   fi
+  printf 'Use Bash 4.4 ou mais recente. Versão atual: %s\n' "$BASH_VERSION" >&2
   exit 1
 fi
 
@@ -103,7 +113,10 @@ cleanup_on_exit() {
     echo ""
     echo "⚠️  Instalação interrompida. Execute novamente para retomar."
   fi
-  exit $exit_code
+  if declare -F report_finish >/dev/null && ! report_finish "$exit_code"; then
+    exit_code=1
+  fi
+  exit "$exit_code"
 }
 trap cleanup_on_exit EXIT
 trap 'echo ""; echo "⚠️  Interrupção detectada (Ctrl+C)"; exit 130' INT TERM
@@ -119,16 +132,33 @@ source "$SCRIPT_DIR/lib/etapas.sh" || exit 1
 source "$SCRIPT_DIR/lib/perfil.sh" || exit 1
 source "$SCRIPT_DIR/lib/crypto.sh" || exit 1
 PERFIL_PEDIDO=""
+JSON_OUTPUT=0
+REPORT_JSON_PATH=""
+ROLLBACK_SOURCE=""
+ROLLBACK_APPLY=0
+NATIVE_INVENTORY_PATH=""
 
 for arg in "$@"; do
   case "$arg" in
-    install|export|sync|doctor|diff) MODE="$arg" ;;
+    install|export|sync|doctor|diff|plan|inventory|rollback) MODE="$arg" ;;
     -h|--help) show_usage; exit 0 ;;
     -v|--version) show_version; exit 0 ;;
     -n|--dry-run) DRY_RUN=1 ;;
     --confirm-overwrite) CONFIRM_OVERWRITE=1 ;;
+    --native-output=*) NATIVE_INVENTORY_PATH="${arg#--native-output=}" ;;
+    --from=*) ROLLBACK_SOURCE="${arg#--from=}" ;;
+    --apply) ROLLBACK_APPLY=1 ;;
+    --report-json=*) REPORT_JSON_PATH="${arg#--report-json=}" ;;
+    --ui-theme=light|--ui-theme=dark) export DOTFILES_UI_THEME="${arg#--ui-theme=}" ;;
+    --plain) export DOTFILES_PLAIN=1 DOTFILES_REDUCED_MOTION=1 NO_COLOR=1 ;;
+    --json) JSON_OUTPUT=1 ;;
     --verbose) VERBOSE=1 ;;
     --no-color) export NO_COLOR=1 ;;
+    --only=|--skip=|--profile=|--ssh-identity=)
+      err "Informe um valor para ${arg%=}."
+      exit 1
+      ;;
+    --list-stages) etapas_slugs; exit 0 ;;
     --only=*) ETAPAS_ONLY="${arg#--only=}" ;;
     --profile=*) PERFIL_PEDIDO="${arg#--profile=}"; export NONINTERACTIVE=1 ;;
     -y|--yes|--non-interactive) export NONINTERACTIVE=1 ;;
@@ -189,6 +219,9 @@ declare -a SELECTED_COMMUNICATION=()
 declare -a SELECTED_MEDIA=()
 declare -a SELECTED_UTILITIES=()
 declare -a SELECTED_RUNTIMES=()
+declare -a SELECTED_CLI_TOOLS=()
+declare -a SELECTED_IA_TOOLS=()
+declare -a SELECTED_TERMINALS=()
 INTERACTIVE_GUI_APPS=true
 
 # shellcheck disable=SC1090
@@ -263,6 +296,8 @@ source "$SCRIPT_DIR/lib/system.sh" || exit 1
 source "$SCRIPT_DIR/lib/remote.sh" || exit 1
 source "$SCRIPT_DIR/lib/install_steps.sh" || exit 1
 source "$SCRIPT_DIR/lib/apply_configs.sh" || exit 1
+source "$SCRIPT_DIR/lib/plan.sh" || exit 1
+source "$SCRIPT_DIR/lib/rollback.sh" || exit 1
 
 main() {
   if [[ ! -d "$CONFIG_SHARED" ]]; then
@@ -270,14 +305,38 @@ main() {
     exit 1
   fi
 
-  detect_os
+  detect_os || exit 1
 
-  # Simulacao nao suja o $HOME: em DRY_RUN o log vai para o diretorio temporario
-  # do sistema. Sem isso, cada `DRY_RUN=1 bash install.sh` deixava um
-  # .dotfiles-install-*.log permanente no home de quem so queria simular.
-  if is_truthy "$DRY_RUN"; then
-    INSTALL_LOG="${TMPDIR:-/tmp}/dotfiles-install-dryrun-$(date +%Y%m%d-%H%M%S).log"
-  else
+  if [[ -n "$NATIVE_INVENTORY_PATH" ]] && is_truthy "$DRY_RUN"; then
+    err "Use inventory sem --native-output para uma consulta somente leitura."
+    exit 1
+  fi
+  if [[ -n "$REPORT_JSON_PATH" && "$MODE" != install && "$MODE" != sync ]]; then
+    err "--report-json exige install ou sync."
+    exit 1
+  fi
+  if [[ "$MODE" != rollback && ( -n "$ROLLBACK_SOURCE" || "$ROLLBACK_APPLY" -eq 1 ) ]]; then
+    err "--from e --apply são opções de rollback."
+    exit 1
+  fi
+  if [[ -n "$NATIVE_INVENTORY_PATH" && "$MODE" != inventory ]]; then
+    err "--native-output é uma opção do comando inventory."
+    exit 1
+  fi
+  if [[ "$MODE" == rollback ]]; then
+    run_rollback
+    exit $?
+  fi
+  if [[ "$MODE" == plan || "$MODE" == inventory ]]; then
+    run_plan_command
+    exit $?
+  elif [[ "$JSON_OUTPUT" -eq 1 ]]; then
+    err "--json está disponível para plan e inventory."
+    exit 1
+  fi
+
+  INSTALL_LOG=""
+  if ! is_truthy "$DRY_RUN"; then
     INSTALL_LOG="$HOME/.dotfiles-install-$(date +%Y%m%d-%H%M%S).log"
   fi
 
@@ -298,45 +357,45 @@ main() {
     exit $?
   fi
 
-  if [[ "$MODE" == "sync" ]]; then
-    export_configs
-    msg ""
-    msg "╔══════════════════════════════════════╗"
-    msg "║   Agora instalando configs...        ║"
-    msg "╚══════════════════════════════════════╝"
-    sleep 1
+  if [[ ! -t 0 ]] && ! is_truthy "$DRY_RUN"; then
+    if [[ -z "$PERFIL_PEDIDO" ]]; then
+      err "Sem terminal interativo. Use --profile=minimo ou informe um perfil próprio."
+      exit 1
+    fi
+    if is_truthy "$CONFIRM_OVERWRITE"; then
+      err "--confirm-overwrite requer um terminal."
+      exit 1
+    fi
   fi
 
-  if [[ "$MODE" == "install" || "$MODE" == "sync" ]]; then
-    if checkpoint_exists && [[ "$RESUME_MODE" -ne 1 ]] && is_noninteractive; then
-      msg "  ℹ️  Checkpoint de instalação anterior ignorado (modo não-interativo): $CHECKPOINT_FILE"
-    elif checkpoint_exists && [[ "$RESUME_MODE" -ne 1 ]]; then
-      echo ""
-      echo "╭──────────────────────────────────────────────────────────╮"
-      echo "│  🔄 Checkpoint encontrado de instalação anterior         │"
-      echo "│     Deseja retomar de onde parou?                        │"
-      echo "├──────────────────────────────────────────────────────────┤"
-      echo "│  Enter = Retomar    N = Nova instalação                  │"
-      echo "╰──────────────────────────────────────────────────────────╯"
+  if ! is_noninteractive && [[ -t 0 ]]; then
+    if ! is_truthy "$DRY_RUN" && checkpoint_exists; then
+      show_section_header "Instalação anterior"
+      msg_wrap "Enter retoma. N revisa outro plano. S sai."
       local resume_choice
-      read -r -p "  → " resume_choice
-      if [[ "${resume_choice,,}" != "n" ]]; then
-        if checkpoint_load; then
-          RESUME_MODE=1
-          msg "  ✅ Checkpoint carregado. Retomando instalação..."
-        else
-          warn "Checkpoint não pôde ser carregado. Iniciando nova instalação..."
-        fi
-        sleep 1
-      else
-        checkpoint_clear
-        msg "  🗑️  Checkpoint removido. Iniciando nova instalação..."
-        sleep 1
-      fi
+      while true; do
+        read -r -p "  → " resume_choice || exit 0
+        case "${resume_choice,,}" in
+          "")
+            checkpoint_load || exit 1
+            if [[ -z "$ETAPAS_ONLY" && -z "$ETAPAS_SKIP" ]]; then
+              ETAPAS_ONLY="${CHECKPOINT_ONLY:-}"
+              ETAPAS_SKIP="${CHECKPOINT_SKIP:-}"
+            fi
+            etapas_validar "$ETAPAS_ONLY" "--only" || exit 1
+            etapas_validar "$ETAPAS_SKIP" "--skip" || exit 1
+            RESUME_MODE=1
+            break
+            ;;
+          n) break ;;
+          s) exit 0 ;;
+        esac
+      done
     fi
-
-    show_banner
-    pause_before_next_section "Pressione Enter para começar a configuração..." "true"
+    if [[ "$RESUME_MODE" -ne 1 ]]; then
+      show_banner
+      pause_before_next_section "Enter para começar" "true" || exit 0
+    fi
   fi
 
   clear_screen
@@ -345,24 +404,16 @@ main() {
   # ETAPA 1: Seleções Essenciais (pular se resumindo)
   # ══════════════════════════════════════════════════════════════
   if [[ -n "$PERFIL_PEDIDO" ]]; then
-    # Caminho do perfil: sem nenhum ask_*. As globais ja vieram do arquivo,
-    # so os pre-requisitos e a derivacao de configs continuam necessarios --
-    # o primeiro instala o que o resto pressupoe, o segundo liga os COPY_*
-    # a partir do que foi escolhido.
     perfil_aplicar "$PERFIL_PEDIDO" || exit 1
     msg ""
     msg "  ${UI_SKY}${UI_BOLD}Perfil${UI_RESET}${UI_OVERLAY1} — ${PERFIL_NOME} (${PERFIL_ARQUIVO})${UI_RESET}"
-    install_prerequisites
-    UI_MODE=""
-    detect_ui_mode
     _auto_enable_configs
-    checkpoint_save "install"
+  elif [[ "$RESUME_MODE" -ne 1 && "$ETAPAS_ONLY" == ssh ]]; then
+    ask_ssh_keys
+    [[ "$COPY_SSH_KEYS" -eq 1 ]] || exit 0
+    review_selections
   elif [[ "$RESUME_MODE" -ne 1 ]]; then
-    ask_base_dependencies
-    pause_before_next_section
-    install_prerequisites
-    UI_MODE=""
-    detect_ui_mode
+    etapa_ativa base && ask_base_dependencies
     ask_shells
     ask_nerd_fonts
     ask_themes
@@ -380,7 +431,7 @@ main() {
     ask_gui_apps
     ask_runtimes
     ask_git_configuration
-    ask_ssh_keys
+    etapa_ativa ssh && ask_ssh_keys
 
     _auto_enable_configs
 
@@ -389,18 +440,46 @@ main() {
     # ══════════════════════════════════════════════════════════════
     review_selections
 
-    checkpoint_save "install"
   else
     msg "  ⏩ Retomando instalação do checkpoint..."
   fi
 
+  if etapa_ativa ssh && [[ "$COPY_SSH_KEYS" -eq 1 && -z "${CRYPTO_IDENTIDADE:-}" ]] &&
+      ! is_truthy "$DRY_RUN" && is_noninteractive; then
+    local origem arquivo
+    origem="$(_resolve_ssh_source)"
+    if [[ -n "$origem" ]]; then
+      for arquivo in "$origem"/*.age; do
+        [[ -f "$arquivo" ]] || continue
+        err "Use a identidade age correspondente ou restaure as chaves em um terminal."
+        exit 1
+      done
+    fi
+  fi
+
+  local total
+  total=$(etapas_ativas_total)
+  if [[ "$total" -eq 0 && "$RESUME_MODE" -ne 1 ]]; then
+    err "O recorte não seleciona nenhuma etapa. Veja --list-stages."
+    exit 1
+  fi
+  report_init || exit 1
   clear_screen
-  # 600 porque o log guarda caminhos e saída de instaladores desta conta; o
-  # sed tira as cores, que no arquivo só atrapalham grep/less.
-  (umask 077; : >> "$INSTALL_LOG")
-  local _sem_cor=$'s/\033\\[[0-9;?]*[A-Za-z]//g'
-  exec > >(tee >(sed -E "$_sem_cor" >> "$INSTALL_LOG")) 2>&1
-  step_init "$(etapas_ativas_total)"
+  if ! is_truthy "$DRY_RUN"; then
+    checkpoint_save "install" || exit 1
+    (umask 077; : >> "$INSTALL_LOG") || exit 1
+    if [[ -t 2 && "${IS_CI:-0}" -eq 0 ]] && ! is_truthy "${DOTFILES_REDUCED_MOTION:-0}"; then
+      exec {INSTALL_PROGRESS_FD}>&2
+    fi
+    local sem_cor=$'s/\033\\[[0-9;?]*[A-Za-z]//g'
+    exec > >(tee >(sed -E "$sem_cor" >> "$INSTALL_LOG")) 2>&1
+  fi
+  if [[ "$MODE" == sync && "${SYNC_EXPORT_FINISHED:-0}" -ne 1 ]]; then
+    export_configs || exit 1
+    SYNC_EXPORT_FINISHED=1
+    checkpoint_save "install" || exit 1
+  fi
+  step_init "$total"
 
   # Instalacao recortada tem que se anunciar como recortada. Sem esta linha a
   # tela final diria "concluida" depois de rodar 1 de 13 etapas, e o relatorio
@@ -410,6 +489,19 @@ main() {
   if [[ -n "$_recorte" ]]; then
     msg ""
     msg "  ${UI_YELLOW}${UI_BOLD}Instalação parcial${UI_RESET}${UI_OVERLAY1} — ${_recorte}${UI_RESET}"
+  fi
+
+  if etapa_ativa base; then
+    step_begin "Dependências base"
+    if install_prerequisites; then
+      step_end
+      etapa_concluida base
+    else
+      record_failure critical "Não foi possível preparar as dependências base." "Execute bash install.sh doctor e revise o gerenciador de pacotes."
+      step_end error
+      report_mark_step base
+      print_final_summary
+    fi
   fi
 
   if etapa_ativa shells; then
@@ -467,6 +559,13 @@ main() {
     etapa_concluida configs
   fi
 
+  if etapa_ativa ssh; then
+    step_begin "Chaves SSH"
+    _apply_ssh_keys
+    step_end
+    etapa_concluida ssh
+  fi
+
   if etapa_ativa git; then
     step_begin "Git" "${GIT_CONFIGURE:+configuracao interativa}"
     install_git_configuration
@@ -515,12 +614,16 @@ main() {
 
   clear_screen
 
-  if [[ ${#CRITICAL_ERRORS[@]} -eq 0 ]]; then
+  if ! is_truthy "$DRY_RUN" && [[ ${#CRITICAL_ERRORS[@]} -eq 0 ]]; then
     checkpoint_clear
   fi
 
-  print_post_install_report
-  POST_INSTALL_REPORT_SHOWN=1
+  if is_truthy "$DRY_RUN"; then
+    msg "  Simulação concluída. Revise as ações acima antes de aplicar o plano."
+  else
+    print_post_install_report
+    POST_INSTALL_REPORT_SHOWN=1
+  fi
 
   print_final_summary
 }

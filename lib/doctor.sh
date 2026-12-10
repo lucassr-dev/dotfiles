@@ -37,11 +37,11 @@ doctor_checar_ambiente() {
 
   # O macOS ainda entrega bash 3.2 em /bin/bash, sem array associativo.
   local versao_bash="${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}.${BASH_VERSINFO[2]}"
-  if (( BASH_VERSINFO[0] >= 4 )); then
+  if (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )); then
     doctor_registrar ok "$secao" "bash" "$versao_bash"
   else
     doctor_registrar erro "$secao" "bash" "$versao_bash" \
-      "o script precisa de bash 4+ (array associativo); no macOS use o do Homebrew"
+      "use Bash 4.4 ou mais recente; no macOS instale Bash pelo Homebrew"
   fi
 
   local os="${TARGET_OS:-}"

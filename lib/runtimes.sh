@@ -53,11 +53,31 @@ _mise_install_runtime() {
   fi
 }
 
+_runtime_preferred_version() {
+  case "$1" in
+    node|java) printf '%s' lts ;;
+    rust) printf '%s' stable ;;
+    *) printf '%s' latest ;;
+  esac
+}
+
 install_selected_runtimes() {
   [[ ${#SELECTED_RUNTIMES[@]} -gt 0 ]] || return 0
 
   msg ""
   msg "▶ Instalando runtimes selecionados (mise)"
+
+  if is_truthy "$DRY_RUN"; then
+    local planned_runtime
+    has_cmd mise || msg "  (dry-run) prepararia mise"
+    for planned_runtime in "${SELECTED_RUNTIMES[@]}"; do
+      if [[ "$TARGET_OS" == windows ]] && [[ "$planned_runtime" == php || "$planned_runtime" == ruby ]]; then
+        msg "  (dry-run) tentaria a fonte nativa para $planned_runtime antes de mise"
+      fi
+      msg "  (dry-run) mise use -g $planned_runtime@$(_runtime_preferred_version "$planned_runtime")"
+    done
+    return 0
+  fi
 
   ensure_mise
   if ! has_cmd mise; then
@@ -68,14 +88,13 @@ install_selected_runtimes() {
   mkdir -p "$HOME/.config/mise" >/dev/null 2>&1 || true
 
   local RUNTIME_MAP=(
-    "node:Node.js:lts"
-    "python:Python:latest"
-    "go:Go:latest"
-    "bun:Bun:latest"
-    "deno:Deno:latest"
-    "elixir:Elixir:latest"
-    "java:Java:lts"
-    "ruby:Ruby:latest"
+    "node:Node.js"
+    "python:Python"
+    "go:Go"
+    "bun:Bun"
+    "deno:Deno"
+    "elixir:Elixir"
+    "java:Java"
   )
 
   for runtime in "${SELECTED_RUNTIMES[@]}"; do
@@ -146,11 +165,9 @@ install_selected_runtimes() {
         local matched=0
         for entry in "${RUNTIME_MAP[@]}"; do
           local r="${entry%%:*}"
-          local rest="${entry#*:}"
-          local l="${rest%%:*}"
-          local v="${rest#*:}"
+          local l="${entry#*:}"
           if [[ "$runtime" == "$r" ]]; then
-            _mise_install_runtime "$r" "$l" "$v"
+            _mise_install_runtime "$r" "$l" "$(_runtime_preferred_version "$r")"
             matched=1
             break
           fi

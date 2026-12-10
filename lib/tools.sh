@@ -78,7 +78,7 @@ ensure_rust_cargo() {
     msg "  ✅ Rust/Cargo instalado com sucesso"
     return 0
   else
-    record_failure "critical" "Falha ao instalar Rust/Cargo. Algumas ferramentas não estarão disponíveis."
+    record_failure "optional" "Falha ao instalar Rust/Cargo para as ferramentas que precisam dele."
     return 1
   fi
 }
@@ -87,12 +87,10 @@ install_cli_tools_linux() {
   detect_linux_pkg_manager
   _ensure_catalog_loaded
 
-  ensure_rust_cargo
-  has_cmd cargo && ensure_cargo_binstall
-
-  local apt_batch=()
+  local native_batch=()
   local individual_tools=()
-  local tool cmd_check
+  local tool cmd_check best
+  local rust_attempted=0 binstall_attempted=0
 
   for tool in "${SELECTED_CLI_TOOLS[@]}"; do
     if cli_tool_installed "$tool"; then
@@ -101,23 +99,32 @@ install_cli_tools_linux() {
     fi
 
     if [[ -n "${APP_SOURCES[$tool]:-}" ]]; then
-      local best
       best="$(_get_best_install_method "$tool")"
+      if [[ -z "$best" && ",${APP_SOURCES[$tool]}," == *,cargo:* ]] &&
+          [[ "$rust_attempted" -eq 0 ]] && ! has_cmd cargo; then
+        rust_attempted=1
+        ensure_rust_cargo
+        best="$(_get_best_install_method "$tool")"
+      fi
+      if [[ "$best" == cargo:* && "$binstall_attempted" -eq 0 ]]; then
+        binstall_attempted=1
+        ensure_cargo_binstall
+      fi
       case "$best" in
-        apt:*) apt_batch+=("${best#apt:}") ;;
+        apt:*|dnf:*|pacman:*|zypper:*) native_batch+=("${best#*:}") ;;
         *) individual_tools+=("$tool") ;;
       esac
     else
       case "$tool" in
-        tmux|jq|direnv) apt_batch+=("$tool") ;;
+        tmux|jq|direnv) native_batch+=("$tool") ;;
         *) warn "Ferramenta CLI '$tool' não encontrada no catálogo" ;;
       esac
     fi
   done
 
-  if [[ ${#apt_batch[@]} -gt 0 ]]; then
-    msg "  📦 Batch apt: ${#apt_batch[@]} pacotes (${apt_batch[*]})"
-    install_linux_packages optional "${apt_batch[@]}"
+  if [[ ${#native_batch[@]} -gt 0 ]]; then
+    msg "  📦 Pacotes do sistema: ${#native_batch[@]} pacotes (${native_batch[*]})"
+    install_linux_packages optional "${native_batch[@]}"
   fi
 
   for tool in "${individual_tools[@]}"; do

@@ -8,6 +8,7 @@
 
 # slug|rotulo, o mesmo rotulo que aparece na barra de progresso.
 ETAPAS_CATALOGO=(
+  "base|Dependências base"
   "shells|Shells"
   "cli|Ferramentas CLI"
   "gui|Apps GUI"
@@ -15,6 +16,7 @@ ETAPAS_CATALOGO=(
   "ia|Ferramentas IA"
   "vscode|Extensões VS Code"
   "configs|Configs Compartilhados"
+  "ssh|Chaves SSH"
   "git|Git"
   "plataforma|Configs de Plataforma"
   "editores|Editores"
@@ -54,12 +56,18 @@ _etapa_existe() {
 # Devolve 1 para quem chamou decidir se sai; em install.sh, sai.
 etapas_validar() {
   local lista="$1" origem="$2" nome invalidos=()
-  local IFS=','
-  for nome in $lista; do
-    [[ -z "$nome" ]] && continue
+  local -a nomes=()
+  [[ -z "$lista" ]] && return 0
+  case "$lista" in
+    ,*|*,|*,,*)
+      err "$origem: informe etapas separadas por vírgula, sem itens vazios. Veja --list-stages."
+      return 1
+      ;;
+  esac
+  IFS=',' read -r -a nomes <<<"$lista"
+  for nome in "${nomes[@]}"; do
     _etapa_existe "$nome" || invalidos+=("$nome")
   done
-  unset IFS
 
   (( ${#invalidos[@]} == 0 )) && return 0
 
@@ -110,6 +118,7 @@ etapa_ativa() {
 # Chamada logo depois do step_end. Etapa com erro crítico novo não entra:
 # no resume ela roda de novo.
 etapa_concluida() {
+  if declare -F report_mark_step >/dev/null; then report_mark_step "$1"; fi
   if declare -F _step_count_array >/dev/null 2>&1 &&
      (( $(_step_count_array CRITICAL_ERRORS) > ${STEP_CRITICAL_BASE:-0} )); then
     return 0

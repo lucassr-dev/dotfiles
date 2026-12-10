@@ -28,6 +28,10 @@ _checkpoint_file_is_secure() {
 checkpoint_save() {
   local stage="$1"
   CHECKPOINT_STAGE="$stage"
+  CHECKPOINT_REPO_SHA=$(_current_repo_sha)
+  CHECKPOINT_ONLY="${ETAPAS_ONLY:-}"
+  CHECKPOINT_SKIP="${ETAPAS_SKIP:-}"
+  SYNC_EXPORT_FINISHED="${SYNC_EXPORT_FINISHED:-0}"
 
   # Simulacao nao grava checkpoint: o arquivo mora em $HOME e sobrevive a
   # execucao, entao um DRY_RUN deixaria o instalador convencido de que ha uma
@@ -41,51 +45,123 @@ checkpoint_save() {
     _sync_globals_to_state
   fi
 
-  # umask no subshell: o arquivo já nasce 600, sem janela em que outro
-  # usuário poderia lê-lo antes do chmod.
-  (umask 077; : > "$CHECKPOINT_FILE")
+  local temporary
+  temporary=$(mktemp "${CHECKPOINT_FILE}.XXXXXX") || return 1
   {
-    echo "# Dotfiles Checkpoint - $(date)"
-    echo "CHECKPOINT_STAGE=\"$stage\""
-    printf 'CHECKPOINT_REPO_SHA=%q\n' "$(_current_repo_sha)"
-
-    # Salvar state centralizado
+    printf '%s\n' 'dotfiles-checkpoint|1'
+    local var declaration key element
+    for var in $(_checkpoint_persisted_vars); do
+      declaration=$(declare -p "$var" 2>/dev/null) || continue
+      if [[ "$declaration" == 'declare -a '* ]]; then
+        printf 'array|%s|\n' "$var"
+        local -n saved_values="$var"
+        for element in "${saved_values[@]}"; do
+          _checkpoint_record item "$var" "$element"
+        done
+      else
+        _checkpoint_record scalar "$var" "${!var}"
+      fi
+    done
     if declare -F _state_sorted_keys >/dev/null 2>&1; then
-      local key
       for key in $(_state_sorted_keys); do
-        printf 'state_set %q %q\n' "$key" "${DOTFILES_STATE[$key]}"
+        _checkpoint_record state "$key" "${DOTFILES_STATE[$key]}"
       done
     fi
-
-    # Escolhas do usuário. declare -p serializa escalares e arrays com o
-    # quoting exato: a versão anterior gravava "X=(${arr[*]})", que partia
-    # caminhos com espaço em vários itens e, como o arquivo é carregado com
-    # source, executaria um $(...) presente num caminho. -g porque o load
-    # roda dentro de uma função e declare sem -g criaria variáveis locais.
-    local var
-    for var in $(_checkpoint_persisted_vars); do
-      declare -p "$var" 2>/dev/null | sed -E 's/^declare -([a-zA-Z-]+) /declare -g\1 /; s/^declare -g- /declare -g /'
-    done
-  } > "$CHECKPOINT_FILE"
-
-  chmod 600 "$CHECKPOINT_FILE" 2>/dev/null || true
+    printf '%s\n' 'end||'
+  } > "$temporary"
+  if [[ $? -ne 0 ]] || ! mv -f "$temporary" "$CHECKPOINT_FILE"; then
+    rm -f "$temporary"
+    err "Não foi possível salvar o checkpoint."
+    return 1
+  fi
 }
 
 # Lista fixa das escolhas que não seguem prefixo + toda COPY_* e SELECTED_*
 # definida: a lista manual anterior esquecia flags novas (COPY_CLAUDE_CONFIG,
 # SELECTED_OMZ_PLUGINS...) e o resume as perdia sem aviso.
+_checkpoint_fixed_vars() {
+  printf '%s\n' \
+    INSTALL_ZSH INSTALL_FISH INSTALL_NUSHELL INSTALL_ZSH_PLUGINS INSTALL_STARSHIP \
+    INSTALL_OH_MY_POSH INSTALL_POWERLEVEL10K INSTALL_BASE_DEPS GIT_CONFIGURE \
+    GIT_PERSONAL_NAME GIT_PERSONAL_EMAIL GIT_PERSONAL_USER GIT_PERSONAL_SSH_KEY \
+    GIT_WORK_NAME GIT_WORK_EMAIL GIT_WORK_USER GIT_WORK_SSH_KEY \
+    GIT_PERSONAL_DIRS GIT_WORK_DIRS DF_GIT_EDITOR DF_GIT_PAGER DF_GIT_SIGN \
+    ETAPAS_CONCLUIDAS CHECKPOINT_STAGE CHECKPOINT_REPO_SHA CHECKPOINT_ONLY \
+    CHECKPOINT_SKIP SYNC_EXPORT_FINISHED TARGET_OS LINUX_PKG_MANAGER MODE
+}
+
 _checkpoint_persisted_vars() {
-  local fixas=(
-    INSTALL_ZSH INSTALL_FISH INSTALL_NUSHELL INSTALL_ZSH_PLUGINS INSTALL_STARSHIP
-    INSTALL_OH_MY_POSH INSTALL_POWERLEVEL10K INSTALL_BASE_DEPS GIT_CONFIGURE
-    GIT_PERSONAL_NAME GIT_PERSONAL_EMAIL GIT_PERSONAL_USER GIT_PERSONAL_SSH_KEY
-    GIT_WORK_NAME GIT_WORK_EMAIL GIT_WORK_USER GIT_WORK_SSH_KEY
-    GIT_PERSONAL_DIRS GIT_WORK_DIRS DF_GIT_EDITOR DF_GIT_PAGER DF_GIT_SIGN
-    ETAPAS_CONCLUIDAS
-  )
-  printf '%s\n' "${fixas[@]}"
+  _checkpoint_fixed_vars
   compgen -v COPY_ || true
   compgen -v SELECTED_ || true
+}
+
+_checkpoint_record() {
+  local value="$3"
+  value=${value//%/%25}
+  value=${value//|/%7C}
+  value=${value//$'\n'/%0A}
+  value=${value//$'\r'/%0D}
+  printf '%s|%s|%s\n' "$1" "$2" "$value"
+}
+
+_checkpoint_read_data() {
+  local header kind name value index complete=0 var
+  local -a kinds=() names=() values=()
+  local -A allowed=() types=()
+  while IFS= read -r var; do allowed["$var"]=1; done < <(_checkpoint_fixed_vars)
+  IFS= read -r header || return 1
+  [[ "$header" == 'dotfiles-checkpoint|1' ]] || return 1
+  while IFS='|' read -r kind name value; do
+    [[ "$complete" -eq 0 ]] || return 1
+    if [[ "$kind" == end && -z "$name$value" ]]; then
+      complete=1
+      continue
+    fi
+    if [[ "$kind" == state ]]; then
+      [[ "$name" =~ ^[a-zA-Z0-9_.-]+$ ]] || return 1
+    else
+      [[ "$name" =~ ^[A-Z][A-Z0-9_]+$ ]] || return 1
+      [[ "${allowed[$name]:-}" == 1 || "$name" == COPY_* || "$name" == SELECTED_* ]] || return 1
+      case "$kind" in
+        array|scalar)
+          [[ -z "${types[$name]:-}" ]] || return 1
+          types["$name"]="$kind"
+          ;;
+        item) [[ "${types[$name]:-}" == array ]] || return 1 ;;
+        *) return 1 ;;
+      esac
+    fi
+    value=${value//%0D/$'\r'}
+    value=${value//%0A/$'\n'}
+    value=${value//%7C/|}
+    value=${value//%25/%}
+    case "$name" in
+      INSTALL_*|COPY_*|GIT_CONFIGURE|SYNC_EXPORT_FINISHED|DF_GIT_SIGN)
+        [[ "$kind" == scalar && "$value" =~ ^[01]$ ]] || return 1
+        ;;
+      MODE)
+        [[ "$kind" == scalar && "$value" =~ ^(install|sync)$ ]] || return 1
+        ;;
+    esac
+    kinds+=("$kind")
+    names+=("$name")
+    values+=("$value")
+  done
+  [[ "$complete" -eq 1 ]] || return 1
+  for (( index=0; index<${#kinds[@]}; index++ )); do
+    name="${names[index]}"
+    value="${values[index]}"
+    case "${kinds[index]}" in
+      state) state_set "$name" "$value" ;;
+      scalar) printf -v "$name" '%s' "$value" ;;
+      array) declare -ga "$name=()" ;;
+      item)
+        local -n restored_values="$name"
+        restored_values+=("$value")
+        ;;
+    esac
+  done
 }
 
 checkpoint_load() {
@@ -95,8 +171,24 @@ checkpoint_load() {
       return 1
     fi
 
-    # shellcheck source=/dev/null
-    source "$CHECKPOINT_FILE"
+    local header
+    IFS= read -r header <"$CHECKPOINT_FILE" || return 1
+    if [[ "$header" == dotfiles-checkpoint\|* ]]; then
+      if ! _checkpoint_read_data <"$CHECKPOINT_FILE"; then
+        warn "Checkpoint de dados inválido ou incompleto."
+        return 1
+      fi
+    elif [[ "$header" == '# Dotfiles Checkpoint - '* ]]; then
+      # Compatibilidade com checkpoints locais anteriores, validados acima.
+      # shellcheck source=/dev/null
+      source "$CHECKPOINT_FILE" || return 1
+      if declare -F _sync_state_to_globals >/dev/null 2>&1; then
+        _sync_state_to_globals
+      fi
+    else
+      warn "Formato de checkpoint desconhecido."
+      return 1
+    fi
 
     # Aviso de checkpoint potencialmente obsoleto -- nao bloqueia (pode ser so
     # um commit de doc/typo entre uma tentativa e outra), so avisa. Achado de
@@ -111,10 +203,6 @@ checkpoint_load() {
       echo "   rm \"$CHECKPOINT_FILE\"" >&2
     fi
 
-    # Sincronizar state carregado para globals
-    if declare -F _sync_state_to_globals >/dev/null 2>&1; then
-      _sync_state_to_globals
-    fi
     return 0
   fi
   return 1

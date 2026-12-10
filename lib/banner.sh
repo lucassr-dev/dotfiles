@@ -4,14 +4,14 @@
 # CORES
 # ══════════════════════════════════════════════════════════════════════════════
 
-declare -g BANNER_CYAN="${UI_CYAN:-$'\033[0;36m'}"
-declare -g BANNER_GREEN="${UI_GREEN:-$'\033[0;32m'}"
-declare -g BANNER_YELLOW="${UI_YELLOW:-$'\033[1;33m'}"
-declare -g BANNER_BLUE="${UI_BLUE:-$'\033[0;34m'}"
-declare -g BANNER_WHITE="${UI_WHITE:-$'\033[1;37m'}"
-declare -g BANNER_BOLD="${UI_BOLD:-$'\033[1m'}"
-declare -g BANNER_DIM="${UI_DIM:-$'\033[2m'}"
-declare -g BANNER_RESET="${UI_RESET:-$'\033[0m'}"
+declare -g BANNER_CYAN="${UI_CYAN:-}"
+declare -g BANNER_GREEN="${UI_GREEN:-}"
+declare -g BANNER_YELLOW="${UI_YELLOW:-}"
+declare -g BANNER_BLUE="${UI_BLUE:-}"
+declare -g BANNER_WHITE="${UI_WHITE:-}"
+declare -g BANNER_BOLD="${UI_BOLD:-}"
+declare -g BANNER_DIM="${UI_DIM:-}"
+declare -g BANNER_RESET="${UI_RESET:-}"
 
 # ══════════════════════════════════════════════════════════════════════════════
 # FUNÇÕES UTILITÁRIAS
@@ -49,6 +49,10 @@ show_banner() {
   local term_width
   term_width=$(get_term_width)
 
+  if is_truthy "${DOTFILES_PLAIN:-0}"; then
+    msg "Dotfiles"
+    return 0
+  fi
   clear_screen
   show_ascii_banner_responsive "$term_width"
   show_welcome_message "$term_width"
@@ -65,7 +69,9 @@ show_ascii_banner_responsive() {
   # A variante "media" e a grande com dois espacos a menos no fim: tem as mesmas
   # 88 colunas. Ate Set/2026 ela era escolhida a partir de 65 colunas, e entre 65
   # e 87 a arte vazava para a linha seguinte, quebrando o desenho.
-  if [[ $width -ge 100 ]]; then
+  if [[ $width -lt 20 || "${HAS_UNICODE:-1}" -eq 0 ]]; then
+    return 0
+  elif [[ $width -ge 100 ]]; then
     show_banner_large "$width"
   elif [[ $width -ge 88 ]]; then
     show_banner_medium "$width"
@@ -142,11 +148,13 @@ show_welcome_message() {
     center_colored "${BANNER_GREEN}✓${BANNER_RESET} Apps GUI por categoria │ backups automáticos" "$width"
     echo ""
     center_colored "${BANNER_CYAN}→${BANNER_RESET} Selecione o que instalar e confirme ao final" "$width"
-  else
+  elif [[ $width -ge 38 ]]; then
     center_colored "${BANNER_BOLD}Instalador de Dotfiles${BANNER_RESET}" "$width"
     echo ""
     center_colored "${BANNER_GREEN}✓${BANNER_RESET} Shells, CLI tools, runtimes" "$width"
     center_colored "${BANNER_GREEN}✓${BANNER_RESET} Apps GUI, backups" "$width"
+  elif [[ $width -ge 16 ]]; then
+    center_colored "${BANNER_BOLD}Dotfiles${BANNER_RESET}" "$width"
   fi
   echo ""
 }
@@ -163,10 +171,18 @@ show_section_header() {
   # dupla (╔═╗) anterior: menos ruido vertical, mesma hierarquia em toda
   # tela que chama esta funcao.
   local title="$1"
-  local width
-  width=$(get_term_width)
-  local box_w=$((width > 76 ? 76 : width - 4))
-  [[ $box_w -lt 36 ]] && box_w=36
+  if is_truthy "${DOTFILES_PLAIN:-0}"; then
+    msg ""
+    msg_wrap "$title" 2
+    return 0
+  fi
+  local box_w
+  box_w=$(ui_width 76)
+  if (( box_w < 30 )); then
+    msg ""
+    msg_wrap "$title" 2
+    return
+  fi
 
   local title_text="$title"
   local title_visual_w
@@ -202,5 +218,6 @@ pause_before_next_section() {
     local padding=$(( (width - text_len) / 2 ))
     [[ $padding -gt 0 ]] && printf "%${padding}s" ""
   fi
-  read -r -p "💡 $message "
+  [[ -t 0 ]] || return 0
+  read -r -p "$message "
 }

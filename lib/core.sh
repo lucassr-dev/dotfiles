@@ -81,8 +81,8 @@ err() {
 # IS_TTY vem de lib/ui.sh, que carrega depois: o default 0 e o que evita
 # mexer na tela quando este modulo roda sozinho.
 clear_screen() {
-  if [[ "${IS_TTY:-0}" -eq 1 ]]; then
-    printf '\033[2J\033[H\033[3J' > /dev/tty 2>/dev/null || true
+  if [[ "${IS_TTY:-0}" -eq 1 && "${TERM:-dumb}" != dumb ]] && ! is_truthy "${DOTFILES_REDUCED_MOTION:-0}"; then
+    printf '\033[2J\033[H' 2>/dev/null > /dev/tty || true
   fi
 }
 

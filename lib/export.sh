@@ -186,6 +186,9 @@ export_configs() {
     warn "Export terminou com $falhas falha(s); veja as mensagens acima"
     return 1
   fi
-  msg "✅ Configs exportadas com sucesso para: $SCRIPT_DIR"
-  msg "💡 Execute 'git status' para ver as mudanças"
+  if is_truthy "$DRY_RUN"; then
+    msg "Simulação de exportação concluída."
+  else
+    msg "Configurações exportadas. Execute git status para revisar os arquivos."
+  fi
 }

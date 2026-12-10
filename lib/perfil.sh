@@ -202,15 +202,15 @@ perfil_aplicar() {
         ;;
       lista)
         local -a itens=()
+        local -a campos=()
         if [[ -n "$valor" ]]; then
           local item
-          local IFS=','
-          for item in $valor; do
+          IFS=',' read -r -a campos <<<"$valor"
+          for item in "${campos[@]}"; do
             item="${item#"${item%%[![:space:]]*}"}"
             item="${item%"${item##*[![:space:]]}"}"
             [[ -n "$item" ]] && itens+=("$item")
           done
-          unset IFS
         fi
         # eval e o unico jeito de atribuir array por nome em bash 4. O nome
         # vem do catalogo, nunca do arquivo, e os itens vao com %q.

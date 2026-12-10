@@ -135,7 +135,11 @@ crypto_decifrar() {
     return 1
   fi
 
-  mv -f "$tmp" "$destino"
+  if ! mv -f "$tmp" "$destino"; then
+    rm -f "$tmp"
+    err "Não foi possível gravar $destino."
+    return 1
+  fi
   chmod 600 "$destino" 2>/dev/null || true
   return 0
 }
@@ -187,6 +191,10 @@ crypto_decifrar_diretorio() {
     nome="$(basename "$arquivo" "$CRYPTO_SUFIXO")"
     destino="$dir_destino/$nome"
 
+    if [[ -e "$destino" || -L "$destino" ]]; then
+      msg "  Mantido: $destino já existe."
+      continue
+    fi
     msg "  🔓 $nome"
     crypto_decifrar "$arquivo" "$destino" || return 1
     decifradas=$(( decifradas + 1 ))

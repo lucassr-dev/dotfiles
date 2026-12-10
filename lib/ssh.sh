@@ -154,6 +154,10 @@ _ssh_copy_entry() {
 _ssh_resolve_conflict() {
   local key_name="$1" src_path="$2" dest_path="$3" ssh_dest="$4"
 
+  if [[ -n "${PERFIL_PEDIDO:-}" || ! -t 0 ]]; then
+    msg "  Mantido: $key_name já existe em ~/.ssh."
+    return 0
+  fi
   echo ""
   echo -e "  ${UI_WARNING}${UI_BOLD}Conflito:${UI_RESET} ${UI_TEXT}${key_name}${UI_RESET} ${UI_MUTED}já existe em ~/.ssh/${UI_RESET}"
   echo ""
@@ -286,13 +290,6 @@ manage_ssh_keys() {
   echo ""
   [[ $has_conflict -eq 1 ]] && echo -e "  ${UI_WARNING}⚠ Chaves com conflito serão tratadas individualmente${UI_RESET}" && echo ""
 
-  if ! ui_confirm "Deseja copiar as chaves SSH?"; then
-    echo -e "  ${UI_MUTED}⏭ Cópia de chaves SSH cancelada${UI_RESET}"
-    return 1
-  fi
-
-  echo ""
-
   # ── Copiar chaves ──
   for key_path in "${source_keys[@]}"; do
     local key_name
@@ -358,11 +355,9 @@ ask_ssh_keys() {
   [[ ! -t 0 ]] && return 0
 
   msg ""
-  msg "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-  msg "  🔐 CHAVES SSH"
-  msg "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-  msg "  Encontradas em: $ssh_source"
-  msg "  Copiar pra ~/.ssh/ com permissões corretas (700/600)?"
+  show_section_header "Restaurar chaves SSH"
+  msg_wrap "Origem: $ssh_source" 2
+  msg_wrap "Destino: ~/.ssh. As chaves cifradas precisam de senha ou da identidade age correspondente." 2
 
   if confirm_action "copiar as chaves SSH detectadas"; then
     COPY_SSH_KEYS=1
@@ -385,11 +380,15 @@ _decifrar_chaves_do_repo() {
   done
   (( cifradas > 0 )) || return 0
 
+  if is_truthy "$DRY_RUN"; then
+    msg "  🔎 (dry-run) restauraria $cifradas chave(s) cifrada(s) em ~/.ssh"
+    return 0
+  fi
   if ! crypto_disponivel; then
     record_failure optional \
       "ha ${cifradas} chave(s) cifrada(s) no repositorio, mas o age nao esta instalado" \
       "instale o age e rode: bash install.sh --only=ssh"
-    return 0
+    return 1
   fi
 
   msg ""
@@ -397,14 +396,16 @@ _decifrar_chaves_do_repo() {
   if [[ -z "${CRYPTO_IDENTIDADE:-}" ]]; then
     msg "  ${UI_OVERLAY1:-}A senha e pedida uma vez por arquivo.${UI_RESET:-}"
   fi
-  crypto_decifrar_diretorio "$origem" "$HOME/.ssh" || \
-    record_failure optional "nao foi possivel decifrar as chaves SSH" \
-      "confira a senha, ou use --ssh-identity=CAMINHO"
+  if ! crypto_decifrar_diretorio "$origem" "$HOME/.ssh"; then
+    record_failure optional "Não foi possível decifrar as chaves SSH." \
+      "Confira a senha ou use a identidade correspondente ao modo de cifragem."
+    return 1
+  fi
 }
 
 _apply_ssh_keys() {
   if [[ ${COPY_SSH_KEYS:-0} -ne 1 ]]; then
-    msg "  ⏭️  SSH Keys: usuário optou por não copiar (padrão por segurança)"
+    msg "  Chaves SSH desativadas neste plano."
     return 0
   fi
 
@@ -412,17 +413,23 @@ _apply_ssh_keys() {
   ssh_source="$(_resolve_ssh_source)"
 
   if [[ -n "$ssh_source" ]]; then
+    if is_truthy "$DRY_RUN"; then
+      msg "  🔎 (dry-run) restauraria arquivos SSH de $ssh_source em ~/.ssh"
+      _decifrar_chaves_do_repo "$ssh_source"
+      return
+    fi
     msg "▶ Gerenciando Chaves SSH"
     # set_ssh_permissions roda SEMPRE, independente do exit code de
     # manage_ssh_keys -- o retorno dela e so o do ultimo comando do loop, entao
     # uma falha na ULTIMA chave pulava a correcao de permissao das chaves
     # anteriores que copiaram com sucesso (achado de auditoria de seguranca).
     manage_ssh_keys "$ssh_source"
-    _decifrar_chaves_do_repo "$ssh_source"
+    local decifrado=1
+    _decifrar_chaves_do_repo "$ssh_source" || decifrado=0
     set_ssh_permissions
     msg "  ✓ Chaves SSH configuradas com permissões corretas (700/600)"
     _validate_ssh_keys
-    _migrate_remote_to_ssh
+    [[ "$decifrado" -eq 1 ]] && _migrate_remote_to_ssh
   fi
 }
 

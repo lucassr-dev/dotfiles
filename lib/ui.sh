@@ -38,7 +38,7 @@ detect_terminal_capabilities() {
     HAS_COLOR=0
   elif [[ "$IS_TTY" -eq 0 ]]; then
     HAS_COLOR=0
-  elif [[ "${TERM:-}" == "dumb" ]]; then
+  elif [[ "${TERM:-dumb}" == "dumb" ]]; then
     HAS_COLOR=0
   else
     local num_colors=0
@@ -58,8 +58,7 @@ detect_terminal_capabilities() {
   esac
 
   if [[ "$HAS_COLOR" -eq 0 ]]; then
-    # colors.sh already handles NO_COLOR, but also handle terminal detection
-    _setup_color_mode 2>/dev/null || true
+    NO_COLOR=1 _setup_color_mode 2>/dev/null || true
     UI_MAGENTA=""
   fi
 
@@ -78,16 +77,23 @@ detect_terminal_capabilities() {
 }
 
 detect_ui_mode() {
+  if [[ ! -t 0 ]] || is_truthy "${DOTFILES_PLAIN:-0}"; then
+    UI_MODE="bash"
+    return
+  fi
   [[ -n "${UI_MODE:-}" ]] && return 0
 
   if [[ -n "${FORCE_UI_MODE:-}" ]]; then
     UI_MODE="$FORCE_UI_MODE"
+    if [[ "$UI_MODE" == gum && -n "${NO_COLOR:-}" ]]; then
+      UI_MODE=bash
+    fi
     return
   fi
 
   if has_cmd fzf; then
     UI_MODE="fzf"
-  elif has_cmd gum; then
+  elif [[ -z "${NO_COLOR:-}" ]] && has_cmd gum; then
     UI_MODE="gum"
   else
     UI_MODE="bash"
@@ -102,6 +108,8 @@ INSTALL_STEP=0
 INSTALL_TOTAL_STEPS=0
 INSTALL_START_TIME=0
 STEP_BEGIN_TIME=0
+STEP_BEGIN_CRITICAL=0
+STEP_BEGIN_OPTIONAL=0
 
 _format_elapsed() {
   local elapsed="$1"
@@ -134,6 +142,11 @@ step_begin() {
 
   local pct=$((INSTALL_STEP * 100 / INSTALL_TOTAL_STEPS))
   local pct_str="${pct}%"
+  if is_truthy "${DOTFILES_PLAIN:-0}"; then
+    printf '[%d/%d] %s (%s)\n' "$INSTALL_STEP" "$INSTALL_TOTAL_STEPS" "$label" "$pct_str"
+    [[ -z "$detail" ]] || printf '  %s\n' "$detail"
+    return 0
+  fi
 
   # step_counter [3/12] e o numero que se escaneia (bold+peach); label e o
   # cabecalho da secao (bold+mauve). header (sem cor) so serve pra medir
@@ -209,6 +222,21 @@ step_end() {
       status=warning
     fi
   fi
+  STEP_RESULT="$status"
+  if is_truthy "${DOTFILES_PLAIN:-0}"; then
+    case "$status" in
+      success)
+        if is_truthy "${DRY_RUN:-0}"; then
+          printf '%s\n' '  Simulada'
+        else
+          printf '%s\n' '  Concluída'
+        fi
+        ;;
+      warning) printf '%s\n' '  Com avisos' ;;
+      error) printf '%s\n' '  Com erros' ;;
+    esac
+    return 0
+  fi
   local box_w
   box_w=$(ui_width "$UI_WIDTH_MAX_BOX")
 
@@ -272,6 +300,8 @@ ui_select_multi_fzf() {
   local header
   header=$(printf '%s\n%s' "📦 $title" "Tab: selecionar │ Ctrl+A: todos │ ESC: nenhum │ Enter: confirmar")
 
+  local colors='header:cyan,pointer:green,marker:green,prompt:yellow'
+  [[ -z "${NO_COLOR:-}" ]] || colors=bw
   local selected
   selected=$(printf '%s\n' "${options[@]}" | fzf \
     --multi \
@@ -288,7 +318,7 @@ ui_select_multi_fzf() {
     --bind='tab:toggle+down' \
     --bind='shift-tab:toggle+up' \
     --preview-window=hidden \
-    --color='header:cyan,pointer:green,marker:green,prompt:yellow' \
+    --color="$colors" \
   ) || true
 
   local -a result=()
@@ -484,6 +514,8 @@ ui_select_single_fzf() {
   local header
   header=$(printf '%s\n%s' "$title" "↑↓: navegar │ ESC: cancelar │ Enter: confirmar")
 
+  local colors='header:cyan,pointer:green,prompt:yellow'
+  [[ -z "${NO_COLOR:-}" ]] || colors=bw
   local _fzf_selected
   _fzf_selected=$(printf '%s\n' "${options[@]}" | fzf \
     --ansi \
@@ -494,7 +526,7 @@ ui_select_single_fzf() {
     --prompt="Buscar: " \
     --pointer="▶" \
     --no-mouse \
-    --color='header:cyan,pointer:green,prompt:yellow' \
+    --color="$colors" \
   ) || true
 
   local _fzf_result=""
@@ -586,8 +618,18 @@ ui_confirm() {
     prompt="[s/${UI_GREEN}N${UI_RESET}]"
   fi
 
-  if has_cmd gum && [[ "$UI_MODE" == "gum" ]]; then
-    gum confirm "$question" && return 0 || return 1
+  if [[ "$UI_MODE" != bash && -z "${NO_COLOR:-}" ]] &&
+      ! is_truthy "${DOTFILES_REDUCED_MOTION:-0}" && has_cmd gum; then
+    local gum_default=false
+    [[ "$default" == y ]] && gum_default=true
+    if [[ -t 1 ]]; then
+      gum confirm --default="$gum_default" --affirmative=Sim --negative=Não -- "$question"
+      return
+    fi
+    if [[ -n "${INSTALL_PROGRESS_FD:-}" && -t "$INSTALL_PROGRESS_FD" ]]; then
+      gum confirm --default="$gum_default" --affirmative=Sim --negative=Não -- "$question" >&"$INSTALL_PROGRESS_FD"
+      return
+    fi
   fi
 
   local answer

@@ -34,7 +34,7 @@ teardown() {
 
 @test "checkpoint_save writes CHECKPOINT_REPO_SHA to the file" {
   checkpoint_save "test-stage"
-  grep -q "CHECKPOINT_REPO_SHA=" "$CHECKPOINT_FILE"
+  grep -Fq "scalar|CHECKPOINT_REPO_SHA|" "$CHECKPOINT_FILE"
 }
 
 @test "checkpoint_save then checkpoint_load with matching SHA does not warn" {
@@ -46,7 +46,7 @@ teardown() {
 
 @test "checkpoint_load warns when CHECKPOINT_REPO_SHA does not match current" {
   checkpoint_save "test-stage"
-  sed -i "s/CHECKPOINT_REPO_SHA=.*/CHECKPOINT_REPO_SHA='deadbeefdeadbeefdeadbeefdeadbeefdeadbeef'/" "$CHECKPOINT_FILE"
+  sed -i 's/^scalar|CHECKPOINT_REPO_SHA|.*/scalar|CHECKPOINT_REPO_SHA|deadbeefdeadbeefdeadbeefdeadbeefdeadbeef/' "$CHECKPOINT_FILE"
   run checkpoint_load
   [ "$status" -eq 0 ]
   [[ "$output" == *"versão diferente"* ]]
@@ -119,7 +119,7 @@ teardown() {
   run etapa_ativa cli
   [ "$status" -eq 1 ]
   etapa_ativa gui
-  [ "$(etapas_ativas_total)" -eq 11 ]
+  [ "$(etapas_ativas_total)" -eq "$(( $(etapas_slugs | wc -l) - 2 ))" ]
 }
 
 @test "etapa com erro crítico novo não é marcada como concluída" {
@@ -137,4 +137,13 @@ teardown() {
   ETAPAS_CONCLUIDAS=(shells)
   RESUME_MODE=0
   etapa_ativa shells
+}
+
+@test "checkpoint versionado trata conteúdo desconhecido como dado inválido" {
+  checkpoint_save "test-stage"
+  grep -Fxq 'dotfiles-checkpoint|1' "$CHECKPOINT_FILE"
+  printf '\n%s\n' 'touch "$HOME/executado"' >>"$CHECKPOINT_FILE"
+  run checkpoint_load
+  [ "$status" -ne 0 ]
+  [ ! -e "$HOME/executado" ]
 }

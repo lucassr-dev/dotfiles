@@ -65,11 +65,11 @@ git clone https://github.com/lucassr-dev/dotfiles.git ~/.config
 cd ~/.config && bash install.sh
 ```
 
-> 💡 No macOS, o script instala o Homebrew automaticamente se necessário.
+> No macOS, instale o Homebrew e rode `brew install bash` antes do instalador.
 
 ### Requisitos
 
-- **bash** 4.3+
+- **Bash** 4.4 ou mais recente
 - **git** e **curl**
 - Linux, macOS ou Windows (Git Bash)
 
@@ -90,9 +90,21 @@ bash scripts/set_theme.sh              # 🎨 tema de 8 ferramentas de uma vez
 bash scripts/verify_nvim.sh            # ✅ 16 critérios de aceite do Neovim
 ```
 
-Qualquer um deles aceita `DRY_RUN=1` para simular sem escrever nada.
+Use `bash install.sh --dry-run` para simular o plano da instalação.
 
 ---
+
+### Planejar e recuperar a estação
+
+```bash
+bash install.sh plan --profile=terminal-unix  # terminal-windows no Windows
+bash install.sh inventory --profile=terminal-unix
+bash install.sh --profile=terminal-unix --dry-run --report-json=./resultado.json
+```
+
+Veja a [prévia do terminal](docs/terminal-preview.png) e o
+[guia de restauração](docs/RESTORE.md) para inventário, modo texto e reversão
+de backups.
 
 ## 🎨 Temas
 
@@ -145,8 +157,7 @@ nome de tema que a ferramenta vai ignorar em silêncio.
 
 ## 🖥️ Como é na prática
 
-Tudo abaixo é **saída real** do instalador, colada aqui sem edição — não é mockup.
-Por isso envelhece junto com o código: se a tela mudar e a captura não, o diff denuncia.
+As telas abaixo ilustram o fluxo. A seleção e a largura variam com o perfil e o terminal.
 
 ### A tela de revisão
 
@@ -155,8 +166,8 @@ ajustar qualquer grupo pelo número. Nada é escrito no disco até você confirm
 
 ```
 ──────────────────────────────────────────────────────────────────────────────────
-  📋 RESUMO FINAL
-  Revise o plano abaixo. Use 0-8 para ajustar qualquer grupo antes de iniciar.
+  Revisar instalação
+  Use 0–8 para editar. A aplica o plano. S cancela.
 ──────────────────────────────────────────────────────────────────────────────────
   37 pacotes   3 configs   🐧 Linux
   Ações extras:  Starship
@@ -181,7 +192,7 @@ ajustar qualquer grupo pelo número. Nada é escrito no disco até você confirm
   [0] Configs (3)            [1] Shells (2)             [2] Fontes (5)
   [3] Terminais (2)          [4] CLI (15)               [5] IA (4)
   [6] Apps GUI (0)           [7] Runtimes (7)           [8] Git
-  ⏎ Enter iniciar instalação    S sair
+  [A] Aplicar    [S] Sair
 ──────────────────────────────────────────────────────────────────────────────────
   →
 ```
@@ -195,7 +206,7 @@ distinguindo os dois.
 Cada etapa mostra o progresso e o que está fazendo:
 
 ```
-╭─ [2/13] Ferramentas CLI ──────────────────────────────────────── 15% ─╮
+╭─ [3/15] Ferramentas CLI ──────────────────────────────────────── 20% ─╮
 │  17 ferramentas selecionadas
 ▶ Instalando Ferramentas CLI selecionadas
   ✓ zoxide já instalado

@@ -19,7 +19,7 @@ get_version() {
     zsh) zsh --version 2>/dev/null | awk '{print $2}' ;;
     fish) fish --version 2>/dev/null | awk '{print $3}' ;;
     tmux) tmux -V 2>/dev/null | awk '{print $2}' ;;
-    nvim) nvim --version 2>/dev/null | head -n 1 | awk '{print $2}' ;;
+    nvim) NVIM_LOG_FILE=/dev/null nvim --version 2>/dev/null | head -n 1 | awk '{print $2}' ;;
     starship) starship --version 2>/dev/null | head -n 1 | awk '{print $2}' ;;
     mise) mise --version 2>/dev/null | head -n 1 | awk '{print $1}' ;;
     code) code --version 2>/dev/null | head -n 1 ;;
@@ -58,7 +58,8 @@ _report_time_str() {
 print_post_install_report() {
   local username="${USER:-$(whoami)}"
   local hostname="${HOSTNAME:-$(hostname 2>/dev/null || echo 'localhost')}"
-  local current_shell="${SHELL##*/}"
+  local current_shell="${SHELL:-$BASH}"
+  current_shell="${current_shell##*/}"
   local host_ip
   if [[ "${TARGET_OS:-linux}" == "macos" ]]; then
     host_ip=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "N/A")

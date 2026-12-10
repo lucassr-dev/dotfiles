@@ -89,32 +89,14 @@ bash install.sh sync      # sync:    export + install (bidirecional)
 DRY_RUN=1 bash install.sh # dry-run: simula sem instalar
 ```
 
-## Fluxo de Instalacao
+## Fluxo de instalação
 
-```text
-1. Checkpoint check (resume anterior?)
-2. Banner + welcome
-3. Dependencias base (git, curl, fzf, gum)
-4. Selecoes interativas:
-   ├── Shells (Zsh, Fish, Nushell)
-   ├── Temas (Starship, P10k, OMP) + presets; plugins do zsh via antidote
-   ├── Nerd Fonts (recomendadas / manual / todas)
-   ├── Terminais (Ghostty, Kitty, Alacritty, WezTerm)
-   ├── CLI Tools (19 ferramentas)
-   ├── IA Tools (7 ferramentas)
-   ├── GUI Apps (8 categorias, 150+ apps)
-   ├── Runtimes (10 linguagens via mise)
-   └── Git multi-conta (pessoal + trabalho)
-5. _auto_enable_configs() -> habilita COPY_* para apps selecionados
-6. RESUMO FINAL (review_selections)
-   ├── Stats: pacotes, configs, OS
-   ├── Secoes: AMBIENTE, FERRAMENTAS, APPS GUI, COPIAR CONFIGS
-   ├── EDITAR SELECOES: 0-8 para re-selecionar, 0 = toggle configs
-   └── Enter para instalar, S para sair
-7. Checkpoint save
-8. Instalacao (12 steps com progress bar)
-9. Dashboard pos-instalacao (print_post_install_report)
-```
+O comando carrega um perfil, lê o checkpoint ou coleta as seleções no terminal.
+Na revisão, **A** aplica o plano, **S** cancela e **0–8** ajustam as seleções.
+Dependências base e SSH são etapas próprias em [lib/etapas.sh](../lib/etapas.sh).
+A execução real grava o checkpoint antes de aplicar o plano. A retomada preserva
+o recorte salvo e pula as etapas já concluídas. A simulação envia o plano para
+a saída padrão e preserva arquivos e checkpoints.
 
 ## Logica de Configuracoes (COPY_*)
 

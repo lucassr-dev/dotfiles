@@ -155,11 +155,11 @@ _etapas() {
   [[ "$output" != *"SLUG_REPETIDO="* ]]
 }
 
-@test "o catalogo cobre as 13 etapas que o install.sh chama" {
+@test "o catalogo cobre as etapas que o install.sh executa" {
   # Cruza o catalogo com os step_begin reais: etapa nova sem slug ficaria
   # impossivel de recortar, e ninguem perceberia.
   local no_install no_catalogo
-  no_install=$(grep -c 'if etapa_ativa ' "$REPO_ROOT/install.sh")
+  no_install=$(grep -Ec '^  if etapa_ativa [a-z]+; then$' "$REPO_ROOT/install.sh")
   no_catalogo=$(_etapas 'etapas_slugs | grep -c .')
   [ "$no_install" -eq "$no_catalogo" ] || {
     echo "install.sh tem $no_install blocos, o catalogo tem $no_catalogo slugs" >&2
@@ -176,4 +176,10 @@ _etapas() {
       return 1
     }
   done
+}
+
+@test "lista que nao seleciona etapa valida e recusada" {
+  run _etapas 'etapas_validar "," "--only"'
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"--only"* ]]
 }
